@@ -1,4 +1,8 @@
 &[
+    ("GetBuildingType", Args::Args(&[IType(Item::Building)]), Ck3(BuildingType)),
+    ("GetDistrictType", Args::Args(&[IType(Item::DistrictType)]), Ck3(DistrictType)),
+    ("GetTradeGoodCategory", Args::Args(&[IType(Item::TradeGoodCategory)]), Ck3(TradeGoodCategory)),
+    ("GetTradeGoodType", Args::Args(&[IType(Item::TradeGoodType)]), Ck3(TradeGoodType)),
     ("ACCOLADE", Args::Args(&[]), Ck3(Accolade)),
     ("ACTIVE_COUNCIL_TASK", Args::Args(&[]), Ck3(ActiveCouncilTask)),
     ("ACTIVITY", Args::Args(&[]), Ck3(Activity)),

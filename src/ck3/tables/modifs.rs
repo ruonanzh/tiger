@@ -506,6 +506,26 @@ static MODIF_MAP: LazyLock<TigerHashMap<Lowercase<'static>, ModifKinds>> = LazyL
 /// A `modif` is my name for the things that modifiers modify.
 const MODIF_TABLE: &[(&str, ModifKinds)] = &[
     // Florin: fixed modifiers from the game's script_docs export.
+    (
+        "building_slots_for_host_district",
+        ModifKinds::Character.union(ModifKinds::Province).union(ModifKinds::County),
+    ),
+    (
+        "food_supply_add",
+        ModifKinds::Character.union(ModifKinds::Province).union(ModifKinds::County),
+    ),
+    (
+        "food_supply_mult",
+        ModifKinds::Character.union(ModifKinds::Province).union(ModifKinds::County),
+    ),
+    ("governor_efficiency_add", ModifKinds::Character),
+    ("governor_efficiency_mult", ModifKinds::Character),
+    (
+        "monthly_province_size_change_when_below_baseline_add",
+        ModifKinds::Character.union(ModifKinds::Province).union(ModifKinds::County),
+    ),
+    ("stationed_maa_control_value_add", ModifKinds::Province.union(ModifKinds::County)),
+    ("stationed_maa_control_value_mult", ModifKinds::Province.union(ModifKinds::County)),
     ("county_movement_speed", ModifKinds::County),
     ("max_trade_goods_on_route", ModifKinds::Character.union(ModifKinds::TradeRoute)),
     ("max_trade_markets_on_route", ModifKinds::Character.union(ModifKinds::TradeRoute)),

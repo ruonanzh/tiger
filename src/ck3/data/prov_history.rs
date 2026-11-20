@@ -132,6 +132,7 @@ impl ProvinceHistory {
         // TODO: check if building is duchy capital building
         vd.field_item("duchy_capital_building", Item::Building);
         vd.field_integer("province_size");
+        vd.multi_field_item("special_district_slot", Item::DistrictType);
         vd.field_validated_block("districts", |block, data| {
             let mut vd = Validator::new(block, data);
             vd.multi_field_validated_block("district", |block, data| {

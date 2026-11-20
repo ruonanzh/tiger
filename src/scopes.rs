@@ -156,6 +156,7 @@ bitflags! {
         #[cfg(feature = "ck3")] const TradeMarket = 1<<85;
         #[cfg(feature = "ck3")] const TradeRoute = 1<<86;
         #[cfg(feature = "ck3")] const TollLevel = 1<<87;
+        #[cfg(feature = "ck3")] const BuildingType = 1<<88;
 
         #[cfg(feature = "vic3")] const Battle = 1<<16;
         #[cfg(feature = "vic3")] const BattleSide = 1<<17;

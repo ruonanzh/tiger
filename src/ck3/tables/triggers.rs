@@ -17,6 +17,14 @@ use Trigger::*;
 const TRADE_GOOD_COMPARISON: Trigger =
     Block(&[("target", Scope(Scopes::TradeGoodType)), ("+value", CompareValue)]);
 
+const ROUTE_GOOD_AND_MARKET: Trigger = Block(&[
+    ("+trade_market", Scope(Scopes::TradeMarket)),
+    ("+trade_good_type", Scope(Scopes::TradeGoodType)),
+]);
+
+const TRADE_CATEGORY_COMPARISON: Trigger =
+    Block(&[("target", Scope(Scopes::TradeGoodCategory)), ("+value", CompareValue)]);
+
 const VARIABLE_MAP_SIZE: Trigger =
     Block(&[("name", Identifier("variable map name")), ("+value", CompareValue)]);
 const VARIABLE_MAP_CONTAINS: Trigger = Block(&[
@@ -379,6 +387,7 @@ const TRIGGER: &[(Scopes, &str, Trigger)] = &[
     (Scopes::Faith, "controls_holy_site_with_parameter", Item(Item::HolySiteParameter)),
     (Scopes::Character, "council_task_monthly_progress", CompareValue),
     (Scopes::LandedTitle, "county_control", CompareValue),
+    (Scopes::LandedTitle, "county_control_baseline", CompareValue),
     (
         Scopes::LandedTitle,
         "county_control_rate",
@@ -922,6 +931,39 @@ const TRIGGER: &[(Scopes, &str, Trigger)] = &[
     (Scopes::District, "has_free_building_slot", Boolean),
     (Scopes::Province, "has_free_district_slot", Boolean),
     (Scopes::LandedTitle, "has_potential_for_trade_good", Scope(Scopes::TradeGoodType)),
+    (
+        Scopes::TradeGoodType,
+        "has_category",
+        ScopeOrItem(Scopes::TradeGoodCategory, Item::TradeGoodCategory),
+    ),
+    (
+        Scopes::TradeRoute,
+        "has_trade_good_type",
+        ScopeOrItem(Scopes::TradeGoodType, Item::TradeGoodType),
+    ),
+    (Scopes::TradeRoute, "has_trader", Boolean),
+    (Scopes::TradeRoute, "is_commission_route", Boolean),
+    (Scopes::TradeRoute, "is_buying_trade_good_in_market", ROUTE_GOOD_AND_MARKET),
+    (Scopes::TradeRoute, "is_selling_trade_good_in_market", ROUTE_GOOD_AND_MARKET),
+    (Scopes::Character, "is_trader", Boolean),
+    (Scopes::LandedTitle, "trade_good_category_level", TRADE_CATEGORY_COMPARISON),
+    (Scopes::LandedTitle, "trade_good_category_xp", TRADE_CATEGORY_COMPARISON),
+    (Scopes::Province, "production_of_trade_good_category_type", TRADE_CATEGORY_COMPARISON),
+    (
+        Scopes::Province.union(Scopes::LandedTitle),
+        "province_has_district",
+        ScopeOrItem(Scopes::DistrictType, Item::DistrictType),
+    ),
+    (
+        Scopes::Province.union(Scopes::District),
+        "can_start_building_construction_for_owner",
+        ScopeOrItem(Scopes::BuildingType, Item::Building),
+    ),
+    (
+        Scopes::Province.union(Scopes::District),
+        "can_start_building_construction_for_owner_and_afford",
+        ScopeOrItem(Scopes::BuildingType, Item::Building),
+    ),
     (Scopes::Road, "road_tier", CompareValue),
     (Scopes::TradeMarket, "trade_market_need_of_trade_good_type", TRADE_GOOD_COMPARISON),
     (Scopes::TradeMarket, "trade_market_surplus_of_trade_good_type", TRADE_GOOD_COMPARISON),
@@ -1612,6 +1654,8 @@ const TRIGGER: &[(Scopes, &str, Trigger)] = &[
     (Scopes::Province, "is_lake_province", Boolean),
     (Scopes::LandedTitle, "is_lakeside_county", Boolean),
     (Scopes::Province, "is_lakeside_province", Boolean),
+    (Scopes::Character, "is_governor", Boolean),
+    (Scopes::Character, "is_ceremonial_liege", Boolean),
     (Scopes::Character, "is_landed", Boolean),
     (Scopes::Character, "is_landless_ruler", Boolean),
     (Scopes::LandedTitle, "is_landless_type_title", Boolean),

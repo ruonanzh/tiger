@@ -1,6 +1,13 @@
 #[derive(Copy, Clone, Debug, Eq, PartialEq, Hash, Display, EnumString)]
 #[strum(use_phf)]
 pub enum Ck3Datatype {
+    BuildingType,
+    District,
+    DistrictType,
+    TradeGoodCategory,
+    TradeGoodType,
+    TradeMarket,
+    TradeRoute,
     AIUnitWatchWindow,
     AIWarCoordinatorWatchWindow,
     AIWatchWindow,
