@@ -405,6 +405,10 @@ pub const SCRIPTED_RULES: &str = "
 	can_build_in_same_realm = {
 		root = character
 	}
+	can_build_external_trade_post = {
+		root = character
+		province = province
+	}
 
 	can_enshrine_artifact = {
 		tooltipped = yes

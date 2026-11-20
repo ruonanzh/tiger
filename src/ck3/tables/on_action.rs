@@ -1,5 +1,69 @@
 // LAST UPDATED CK3 VERSION 1.20.1
 pub const ON_ACTION_SCOPES: &str = "
+	on_trade_route_created = {
+		root = character
+		trade_route = trade_route
+		trader = character
+	}
+	on_trade_route_edited = {
+		root = character
+		trade_route = trade_route
+		trader = character
+		primary_good_changed = bool
+	}
+	on_trade_route_destroyed = {
+		root = trade_route
+		destroyer = character
+	}
+	on_trade_good_category_level_up = {
+		root = landed_title
+		trade_good_category_type = trade_good_category
+	}
+	on_trade_good_category_level_down = on_trade_good_category_level_up
+	on_trader_assigned = {
+		root = character
+		trade_route = trade_route
+	}
+	on_market_changed_toll_level = {
+		root = trade_market
+		new_toll_level = toll_level
+		old_toll_level = toll_level
+	}
+	on_toll_exception_changed = {
+		root = trade_market
+		new_toll_level = toll_level
+		old_toll_level = toll_level
+		character = character
+	}
+	on_toll_exception_ended = on_toll_exception_changed
+	on_trade_monopoly_invalidated = {
+		root = trade_monopoly
+	}
+	on_assembly_vote_started = {
+		root = character
+		proposer = character
+		title = landed_title
+		new_law = law
+		current_law = law
+	}
+	on_assembly_vote_ended = on_assembly_vote_started
+	on_betrothal = {
+		root = character
+		second = character
+	}
+	on_province_size_level_increased = {
+		root = province
+		county = landed_title
+		barony = landed_title
+	}
+	on_province_size_level_decreased = on_province_size_level_increased
+	on_term_ended = {
+		root = character
+		title = landed_title
+		previous_holder = character
+		new_holder = character
+	}
+
 	on_accolade_rank_change = {
 		root = accolade
 		positive = bool
@@ -828,7 +892,7 @@ pub const ON_ACTION_SCOPES: &str = "
 		recipient = character
 	}
 
-	on_great_building_rebuilt = {
+	on_great_district_rebuilt = {
 		root = character
 		province = province
 	}

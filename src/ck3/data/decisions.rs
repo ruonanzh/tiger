@@ -10,6 +10,7 @@ use crate::report::{ErrorKey, err, fatal, warn};
 use crate::scopes::Scopes;
 use crate::token::Token;
 use crate::tooltipped::Tooltipped;
+use crate::trigger::validate_trigger;
 use crate::validate::{validate_duration, validate_modifiers_with_base};
 use crate::validator::{Validator, ValueValidator};
 
@@ -144,6 +145,13 @@ impl DbKind for Decision {
         vd.field_effect("effect", Tooltipped::Yes, &mut sc_puppet);
         vd.field_trigger("ai_potential", Tooltipped::No, &mut sc);
         vd.field_validated_block_sc("ai_will_do", &mut sc, validate_modifiers_with_base);
+        vd.field_validated_sc("requires_approve", &mut sc, |bv, data, sc| match bv {
+            BV::Value(token) => ValueValidator::new(token, data).bool(),
+            BV::Block(block) => {
+                validate_trigger(block, data, sc, Tooltipped::No);
+            }
+        });
+        vd.field_script_value("ai_approval", &mut sc);
         vd.field_trigger("should_create_alert", Tooltipped::No, &mut sc);
         // The docs allow "up to one custom widget"; a second one crashes the game (seen in 1.20)
         let mut widgets = block.iter_fields().filter(|Field(key, _, _)| key.is("widget"));

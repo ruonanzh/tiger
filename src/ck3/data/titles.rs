@@ -5,11 +5,13 @@ use std::sync::Arc;
 use crate::block::Block;
 use crate::ck3::data::provinces::ProvId;
 use crate::context::ScopeContext;
+use crate::db::{Db, DbKind};
 use crate::desc::validate_desc;
 use crate::everything::Everything;
 use crate::fileset::{FileEntry, FileHandler};
+use crate::game::GameFlags;
 use crate::helpers::{TigerHashMap, dup_error};
-use crate::item::Item;
+use crate::item::{Item, ItemLoader};
 use crate::parse::ParserMemory;
 use crate::pdxfile::PdxFile;
 use crate::report::{ErrorKey, err, warn};
@@ -19,6 +21,34 @@ use crate::tooltipped::Tooltipped;
 use crate::validate::validate_possibly_named_color;
 use crate::validator::Validator;
 use crate::variables::Variables;
+
+inventory::submit! {
+    ItemLoader::Normal(GameFlags::Ck3, Item::TitleType, add_title_type)
+}
+
+#[derive(Clone, Debug)]
+struct TitleType;
+
+fn add_title_type(db: &mut Db, key: Token, block: Block) {
+    db.add(Item::TitleType, key, block, Box::new(TitleType));
+}
+
+impl DbKind for TitleType {
+    fn validate(&self, _key: &Token, block: &Block, data: &Everything) {
+        let mut vd = Validator::new(block, data);
+        vd.field_value("prefix");
+        vd.field_bool("trade_post");
+        vd.field_item("domicile_type", Item::DomicileType);
+        vd.field_bool("landless");
+        vd.field_bool("house_title");
+        vd.field_validated_block("properties", |block, data| {
+            let mut vd = Validator::new(block, data);
+            vd.field_bool("landless");
+            vd.no_warn_remaining();
+        });
+        vd.no_warn_remaining();
+    }
+}
 
 #[derive(Clone, Debug, Default)]
 pub struct Titles {
@@ -121,9 +151,6 @@ impl Titles {
                 is_county_capital = false;
             }
         }
-        if is_county_capital && !block.get_field_bool("landless").unwrap_or(false) {
-            err(ErrorKey::Validation).msg("county with no baronies!").loc(key).push();
-        }
     }
 
     pub fn scan_variables(&self, registry: &mut Variables) {
@@ -219,7 +246,57 @@ impl Title {
         Self { key, block, tier, parent, is_county_capital }
     }
 
+    fn is_landless(&self, data: &Everything) -> bool {
+        let mut explicit_type = None;
+        let mut landless = None;
+        for (key, value) in self.block.iter_assignments() {
+            match key.as_str() {
+                "type" => {
+                    explicit_type = Some(value.as_str());
+                    // An explicit type applies its defaults, which later fields can override.
+                    landless = None;
+                }
+                "landless" => landless = Some(value.is("yes")),
+                _ => (),
+            }
+        }
+
+        if let Some(landless) = landless {
+            return landless;
+        }
+
+        let title_type = if let Some(explicit_type) = explicit_type {
+            explicit_type
+        } else {
+            let name = &self.key.as_str()[2..]; // `Tier::try_from` checked the tier prefix.
+            let mut matches =
+                data.database.iter_key_block(Item::TitleType).filter_map(|(key, block)| {
+                    let prefix = block.get_field_value("prefix")?.as_str();
+                    name.strip_prefix(prefix)?.starts_with('_').then_some(key.as_str())
+                });
+            let title_type = matches.next().unwrap_or("title_type_default_static");
+            // The export does not specify which type wins if prefixes overlap.
+            if matches.next().is_some() {
+                return false;
+            }
+            title_type
+        };
+        data.database
+            .get_key_block(Item::TitleType, title_type)
+            .and_then(|(_, block)| block.get_field_block("properties"))
+            .is_some_and(|properties| properties.field_value_is("landless", "yes"))
+    }
+
     pub fn validate(&self, data: &Everything) {
+        if self.tier == Tier::County
+            && !self
+                .block
+                .iter_definitions()
+                .any(|(key, _)| Tier::try_from(key) == Ok(Tier::Barony))
+            && !self.is_landless(data)
+        {
+            err(ErrorKey::Validation).msg("county with no baronies!").loc(&self.key).push();
+        }
         // NOTE: There used to be a check that non-barony titles existed in the
         // title history, but that seems to be optional.
         data.verify_exists(Item::Localization, &self.key);
@@ -242,6 +319,7 @@ impl Title {
 
         vd.field_validated("color", validate_possibly_named_color);
         vd.advice_field("color2", "no longer used");
+        vd.field_item("type", Item::TitleType);
         vd.field_bool("figurehead");
         vd.field_bool("allow_domicile");
         vd.field_bool("definite_form");
@@ -321,6 +399,17 @@ impl Title {
                 has_de_jure_land = true;
             }
         });
+        if let Some(token) = vd.field_value("market_capital") {
+            data.verify_exists(Item::Title, token);
+            if self.tier != Tier::Duchy {
+                let msg = "only duchies can define market_capital";
+                err(ErrorKey::TitleTier).msg(msg).loc(token).push();
+            }
+            if Tier::try_from(token) != Ok(Tier::Barony) {
+                let msg = "market_capital must be a barony";
+                err(ErrorKey::TitleTier).msg(msg).loc(token).push();
+            }
+        }
         // Check capital after the above loop, to have the has_de_jure_land result.
         if let Some(token) = vd.field_value("capital") {
             data.verify_exists(Item::Title, token);

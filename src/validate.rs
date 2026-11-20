@@ -614,6 +614,23 @@ pub fn validate_inside_iterator(
             });
         }
 
+        if name == "built_regular_district"
+            || name == "built_buildings"
+            || name == "district_building"
+        {
+            vd.field_bool("include_inactive");
+        }
+
+        if name == "potential_trade_ally_in_market" || name == "potential_trade_rival_in_market" {
+            vd.req_field("target");
+            vd.field_target("target", sc, Scopes::Character);
+            vd.field_target("trade_good_type", sc, Scopes::TradeGoodType);
+        }
+        if name == "potential_trade_ally_on_routes" || name == "potential_trade_rival_on_routes" {
+            vd.field_target("trade_market", sc, Scopes::TradeMarket);
+            vd.field_target("trade_good_type", sc, Scopes::TradeGoodType);
+        }
+
         if name == "secret" {
             vd.field_item("type", Item::Secret);
         }
@@ -824,13 +841,20 @@ pub fn validate_inside_iterator(
             });
         }
 
-        if name == "desired_tenet" || name == "undesired_tenet" {
+        let tenet_selection = name == "desired_tenet" || name == "undesired_tenet";
+        let only_for_tenets =
+            || format!("`{listtype}_desired_tenet` or `{listtype}_undesired_tenet`");
+        if tenet_selection || name == "top_trade_good_in_range" {
             vd.field_integer("selection_count");
+        } else {
+            vd.ban_field("selection_count", || {
+                format!("{}, or `{listtype}_top_trade_good_in_range`", only_for_tenets())
+            });
+        }
+        if tenet_selection {
             vd.field_numeric("threshold");
         } else {
-            let only_for = || format!("`{listtype}_desired_tenet` or `{listtype}_undesired_tenet`");
-            vd.ban_field("selection_count", only_for);
-            vd.ban_field("threshold", only_for);
+            vd.ban_field("threshold", only_for_tenets);
         }
 
         if name == "desired_tenet" {

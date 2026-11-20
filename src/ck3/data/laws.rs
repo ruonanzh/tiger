@@ -52,6 +52,7 @@ impl DbKind for LawGroup {
         vd.field_bool("is_treasury_budget_group");
         vd.field_trigger_rooted("can_change_law_group", Tooltipped::Yes, Scopes::Character);
         vd.field_trigger_rooted("can_have_group", Tooltipped::No, Scopes::Character);
+        vd.field_trigger_rooted("can_propose", Tooltipped::No, Scopes::Character);
         vd.field_list_items("required_government_flag", Item::GovernmentFlag);
     }
 }
@@ -220,6 +221,8 @@ impl DbKind for Law {
         });
 
         vd.field_script_value_no_breakdown("ai_will_do", &mut sc);
+        vd.field_script_value_rooted("ai_approval", Scopes::Character);
+        vd.field_script_value_rooted("term_length", Scopes::LandedTitle);
 
         vd.field_integer("title_allegiance_opinion");
         vd.field_trigger_rooted("potential", Tooltipped::No, Scopes::Character);

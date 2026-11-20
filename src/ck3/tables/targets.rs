@@ -1,5 +1,6 @@
 use std::sync::LazyLock;
 
+use crate::ck3::tables::misc::{GOVERNMENT_MECHANICS, GOVERNMENT_RULES};
 use crate::helpers::TigerHashMap;
 use crate::scopes::{ArgumentValue, Scopes};
 
@@ -153,6 +154,22 @@ const SCOPE_TO_SCOPE: &[(Scopes, &str, Scopes)] = &[
     (Scopes::Province, "resource_district", Scopes::District),
     (Scopes::Province, "special_district", Scopes::District),
     (Scopes::Province, "trade_post_district", Scopes::District),
+    (Scopes::Province, "trade_post_owner", Scopes::Character),
+    (Scopes::LandedTitle, "current_assembly_proposal", Scopes::Law),
+    (Scopes::Building, "building_type", Scopes::BuildingType),
+    (Scopes::Building, "building_constructor", Scopes::Character),
+    (Scopes::Building, "building_district", Scopes::District),
+    (Scopes::Building, "building_trade_post_owner", Scopes::Character),
+    (Scopes::TradeMonopoly, "character_owner", Scopes::Character),
+    (Scopes::TradeRoute, "commissioner", Scopes::Character),
+    (Scopes::TradeMonopoly, "confederation_owner", Scopes::Confederation),
+    (Scopes::Character, "law_proposer", Scopes::Character),
+    (Scopes::Confederation, "leading_title", Scopes::LandedTitle),
+    (Scopes::GovernmentType, "primary_holding", Scopes::HoldingType),
+    (Scopes::LandedTitle, "title_confederation", Scopes::Confederation),
+    (Scopes::TradeMonopoly, "title_owner", Scopes::LandedTitle),
+    (Scopes::TradeMonopoly, "monopoly_trade_market", Scopes::TradeMarket),
+    (Scopes::TradeMonopoly, "monopoly_trade_good_category", Scopes::TradeGoodCategory),
     (Scopes::District, "district_province", Scopes::Province),
     (Scopes::District, "district_owning_title", Scopes::LandedTitle),
     (Scopes::District, "district_type", Scopes::DistrictType),
@@ -162,6 +179,7 @@ const SCOPE_TO_SCOPE: &[(Scopes, &str, Scopes)] = &[
     (Scopes::Character, "assigned_trade_route", Scopes::TradeRoute),
     (Scopes::TradeGoodType, "trade_good_need_category", Scopes::TradeGoodCategory),
     (Scopes::Character, "ceremonial_liege", Scopes::Character),
+    (Scopes::Character, "ceremonial_liege_title", Scopes::LandedTitle),
     (Scopes::District, "district_type", Scopes::DistrictType),
     (Scopes::TradeRoute, "primary_trade_good", Scopes::TradeGoodType),
     (Scopes::TradeRoute, "trader", Scopes::Character),
@@ -407,7 +425,19 @@ const SCOPE_PREFIX: &[(Scopes, &str, Scopes, ArgumentValue)] = {
             Scopes::GreatProjectType,
             Item(Item::GreatProjectType),
         ),
-        (Scopes::None, "holding_type", Scopes::HoldingType, Item(Item::GovernmentType)),
+        (
+            Scopes::Character,
+            "highest_liege_matching_rule",
+            Scopes::Character,
+            Choice(GOVERNMENT_RULES),
+        ),
+        (
+            Scopes::Character,
+            "highest_liege_matching_mechanic",
+            Scopes::Character,
+            Choice(GOVERNMENT_MECHANICS),
+        ),
+        (Scopes::None, "holding_type", Scopes::HoldingType, Item(Item::HoldingType)),
         (Scopes::None, "holy_site", Scopes::HolySite, Item(Item::HolySite)),
         (Scopes::None, "holy_site_type", Scopes::HolySiteType, Item(Item::HolySite)),
         (Scopes::None, "house", Scopes::DynastyHouse, Item(Item::House)),
@@ -463,6 +493,27 @@ const SCOPE_PREFIX: &[(Scopes, &str, Scopes, ArgumentValue)] = {
         (Scopes::None, "province", Scopes::Province, Item(Item::Province)),
         (Scopes::None, "building_type", Scopes::BuildingType, Item(Item::Building)),
         (Scopes::None, "district_type", Scopes::DistrictType, Item(Item::DistrictType)),
+        (Scopes::None, "law", Scopes::Law, Item(Item::Law)),
+        (Scopes::None, "men_at_arms", Scopes::MenAtArms, Item(Item::MenAtArms)),
+        (Scopes::None, "title_type", Scopes::TitleType, Item(Item::TitleType)),
+        (
+            Scopes::all(),
+            "variable_map",
+            Scopes::all_but_none(),
+            Multiple(&[Identifier("variable map name"), Scope(Scopes::all_but_none())]),
+        ),
+        (
+            Scopes::None,
+            "local_variable_map",
+            Scopes::all_but_none(),
+            Multiple(&[Identifier("variable map name"), Scope(Scopes::all_but_none())]),
+        ),
+        (
+            Scopes::None,
+            "global_variable_map",
+            Scopes::all_but_none(),
+            Multiple(&[Identifier("variable map name"), Scope(Scopes::all_but_none())]),
+        ),
         (Scopes::None, "trade_good_type", Scopes::TradeGoodType, Item(Item::TradeGoodType)),
         (
             Scopes::None,

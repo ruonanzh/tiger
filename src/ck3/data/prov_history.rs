@@ -136,15 +136,23 @@ impl ProvinceHistory {
         vd.field_validated_block("districts", |block, data| {
             let mut vd = Validator::new(block, data);
             vd.multi_field_validated_block("district", |block, data| {
-                let mut vd = Validator::new(block, data);
-                vd.req_field("type");
-                vd.field_item("type", Item::DistrictType);
-                vd.field_integer("level");
-                vd.field_list_items("buildings", Item::Building);
+                Self::validate_district(&mut Validator::new(block, data));
             });
+        });
+        vd.field_validated_block("trade_post", |block, data| {
+            let mut vd = Validator::new(block, data);
+            Self::validate_district(&mut vd);
+            vd.field_item("owner", Item::Character);
         });
 
         vd.field_effect_rooted("effect", Tooltipped::No, Scopes::Province);
+    }
+
+    fn validate_district(vd: &mut Validator) {
+        vd.req_field("type");
+        vd.field_item("type", Item::DistrictType);
+        vd.field_integer("level");
+        vd.field_list_items("buildings", Item::Building);
     }
 
     fn validate_history(_date: Date, _key: &Token, block: &Block, data: &Everything) {

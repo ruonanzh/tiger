@@ -9,8 +9,9 @@ use crate::desc::validate_desc;
 use crate::effect::validate_effect;
 use crate::everything::Everything;
 use crate::game::GameFlags;
+use crate::helpers::TigerHashMap;
 use crate::item::{Item, ItemLoader};
-use crate::report::{ErrorKey, warn};
+use crate::report::{ErrorKey, err, warn};
 use crate::scopes::Scopes;
 use crate::token::Token;
 use crate::tooltipped::Tooltipped;
@@ -275,13 +276,28 @@ impl DbKind for CharacterInteraction {
         vd.field_integer("ai_frequency"); // months
         vd.field_validated_key_block("ai_frequency_by_tier", |key, b, data| {
             let mut vd = Validator::new(b, data);
-            for tier in &["barony", "county", "duchy", "kingdom", "empire", "hegemony"] {
-                vd.req_field(tier);
-                vd.field_integer(tier);
-            }
+            validate_ai_frequency_tiers(&mut vd);
             if block.has_key("ai_frequency") {
                 let msg = "must not have both `ai_frequency` and `ai_frequency_by_tier`";
                 warn(ErrorKey::Validation).msg(msg).loc(key).push();
+            }
+        });
+
+        let mut overrides = TigerHashMap::default();
+        vd.multi_field_validated_key_block("ai_frequency_by_tier_government_override", |key, b, data| {
+            let mut vd = Validator::new(b, data);
+            vd.req_field("government");
+            vd.multi_field_item("government", Item::GovernmentType);
+            validate_ai_frequency_tiers(&mut vd);
+            if !block.has_key("ai_frequency") && !block.has_key("ai_frequency_by_tier") {
+                let msg = "government frequency override requires ai_frequency or ai_frequency_by_tier";
+                err(ErrorKey::Validation).msg(msg).loc(key).push();
+            }
+            for government in b.get_field_values("government") {
+                if let Some(previous) = overrides.insert(government.as_str(), government.clone()) {
+                    let msg = "government can have only one ai_frequency_by_tier_government_override";
+                    err(ErrorKey::Conflict).msg(msg).loc(government).loc_msg(&previous, "also here").push();
+                }
             }
         });
 
@@ -406,6 +422,13 @@ impl DbKind for CharacterInteraction {
 
         vd.field_list("filter_tags");
         vd.field_bool("shows_military_strength");
+    }
+}
+
+fn validate_ai_frequency_tiers(vd: &mut Validator) {
+    for tier in ["barony", "county", "duchy", "kingdom", "empire", "hegemony"] {
+        vd.req_field(tier);
+        vd.field_integer(tier);
     }
 }
 

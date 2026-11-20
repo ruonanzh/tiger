@@ -28,4 +28,4 @@ $env:CK3_DATA_TYPES = 'D:/ck3-mod-repo/docs/data_types'
 node scripts/convert-data-types.mjs
 ```
 
-Add `--write` to generate review files in `scripts/`. Review entries against the game export before adding them to the Rust tables. The converter uses `Unknown` for types missing from `Ck3Datatype`.
+Add `--write` to generate review files for new types and bindings in `scripts/`. The converter reports changed signatures for manual review and preserves existing argument types. For a terminal function with an unregistered return, the converter uses the return type of a matching promote when their arity agrees.

@@ -17,8 +17,33 @@ inventory::submit! {
     ItemLoader::Normal(GameFlags::Ck3, Item::DistrictType, add_district_type)
 }
 
-fn add_district_type(db: &mut Db, key: Token, _block: Block) {
-    db.add_flag(Item::DistrictType, key);
+#[derive(Clone, Debug)]
+struct DistrictType;
+
+fn add_district_type(db: &mut Db, key: Token, block: Block) {
+    db.add(Item::DistrictType, key, block, Box::new(DistrictType));
+}
+
+impl DbKind for DistrictType {
+    fn validate(&self, _key: &Token, block: &Block, data: &Everything) {
+        let mut vd = Validator::new(block, data);
+        vd.field_choice(
+            "type",
+            &[
+                "regular",
+                "holding",
+                "duchy_capital",
+                "special",
+                "great_district",
+                "resource",
+                "trade_post",
+                "entrepot",
+            ],
+        );
+        vd.field_item("primary_building", Item::Building);
+        vd.field_list_items("buildings", Item::Building);
+        vd.no_warn_remaining();
+    }
 }
 
 impl HoldingType {

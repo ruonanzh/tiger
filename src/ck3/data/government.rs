@@ -1,6 +1,6 @@
 use crate::block::Block;
 use crate::ck3::modif::ModifKinds;
-use crate::ck3::tables::misc::GOVERNMENT_RULES;
+use crate::ck3::tables::misc::{CURRENCIES_CK3, GOVERNMENT_MECHANICS, GOVERNMENT_RULES};
 use crate::context::ScopeContext;
 use crate::db::{Db, DbKind};
 use crate::desc::validate_desc;
@@ -87,21 +87,7 @@ impl DbKind for Government {
             vd.field_bool(field);
         }
 
-        vd.field_choice(
-            "mechanic_type",
-            &[
-                "feudal",
-                "mercenary",
-                "holy_order",
-                "clan",
-                "theocracy",
-                "administrative",
-                "landless_adventurer",
-                "herder",
-                "nomad",
-                "mandala",
-            ],
-        );
+        vd.field_choice("mechanic_type", GOVERNMENT_MECHANICS);
         // TODO: "All government types listed above should have one default"
         vd.field_bool("is_mechanic_type_default");
 
@@ -138,10 +124,15 @@ impl DbKind for Government {
         vd.field_choice("main_administrative_tier", &["county", "duchy", "kingdom"]);
         vd.field_choice("min_appointment_tier", &["county", "duchy", "kingdom"]);
         vd.field_choice("minimum_provincial_maa_tier", &["county", "duchy", "kingdom"]);
-        vd.field_choice(
-            "administrative_title_maa_setup",
-            &["main_tier_and_top_liege", "vassals_and_top_liege", "top_vassals_and_top_liege"],
-        );
+        let title_maa_setups = [
+            "main_tier_and_top_liege",
+            "vassals_and_top_liege",
+            "top_vassals_and_top_liege",
+            "grand_mayor",
+        ];
+        vd.field_choice("title_maa_setup", &title_maa_setups);
+        vd.field_choice("administrative_title_maa_setup", &title_maa_setups[..3]);
+        vd.field_script_value_rooted("house_power", Scopes::DynastyHouse);
 
         vd.field_numeric("max_dread");
 
@@ -197,6 +188,7 @@ impl DbKind for Government {
         });
 
         vd.field_list_items("compatible_government_type_succession", Item::GovernmentType);
+        vd.field_list_choice("build_queue_reserve_categories", CURRENCIES_CK3);
 
         vd.field_validated_block("ai", validate_ai);
         vd.multi_field_validated_block("character_modifier", |block, data| {

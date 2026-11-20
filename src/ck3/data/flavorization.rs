@@ -102,6 +102,8 @@ impl DbKind for Flavorization {
         }
         vd.field_item("holding", Item::HoldingType);
         vd.field_list_items("titles", Item::Title);
+        vd.field_list_items("realm_laws", Item::Law);
+        vd.field_list_items("title_laws", Item::Law);
         // TODO: this allows vassal contract flags but what else?
         vd.field_list("subject_contract_obligation_flags");
 

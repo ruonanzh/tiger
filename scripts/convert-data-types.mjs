@@ -1,182 +1,144 @@
-// Convert the official data_types dump into ck3-tiger datafunction table entries, and diff them
-// against the existing tiger tables to find what tiger is missing.
-//
-// Why: tiger's datafunction tables are a hand-maintained subset of the engine's data-binding API,
-// so it reports "unknown datafunction" for engine functions it has not recorded. The official
-// dump (CK3_DATA_TYPES, exported with the console command DumpDataTypes) is the complete list,
-// so the missing entries can be generated instead of written by hand. The generated entries can
-// be contributed back to tiger to clear those false reports.
-//
-// Source: CK3_DATA_TYPES/*.txt, the official dump in the CK3 mod repository.
-// Target tables: the tiger checkout, pointed at by the TIGER_TABLES environment variable
-// (the directory that holds data_promotes.rs, data_functions.rs, data_global_promotes.rs,
-// data_global_functions.rs, and datatypes.rs).
-//
-// Usage:
-//   Set CK3_DATA_TYPES to the game export directory, then run node scripts/convert-data-types.mjs.
-//       dry-run: print how many entries the dump holds, how many tiger has, and how many are new.
-//   node scripts/convert-data-types.mjs --write
-//       also write scripts/generated-{promotes,functions,global-promotes,global-functions}.rs.txt.
-//       These are products; they are git-ignored. Insert them before the closing bracket of the
-//       matching table array and rebuild tiger to use them.
-//
-// A type name the dump uses but tiger's Ck3Datatype enum does not model (about 63 GUI/widget
-// types) falls back to Unknown, so the entry still compiles.
-//
-// Two rules keep the generated entries from adding false reports of their own:
-//   1. A [unregistered] return type marks a localization text macro (a form of address, a name),
-//      not a real data function. tiger treats a function that is not also a promote as
-//      "must be last in the chain", so adding such a name makes tiger flag valid chain usage.
-//      We skip [unregistered] entries entirely. A real data function has a registered return type.
-//   2. "Global promote" and "Global function" are different tiger tables
-//      (data_global_promotes.rs vs data_global_functions.rs). A global promote can sit in the
-//      middle of a chain; a global function must end it. Mixing them reports false
-//      "must be last in the chain" too, so they are generated into their own tables.
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-const DUMP_DIR = process.env.CK3_DATA_TYPES;
-const TIGER_DIR = process.env.TIGER_TABLES ?? join(import.meta.dirname, "../tiger-tables/src/ck3/include");
-if (!DUMP_DIR) {
+const dumpDir = process.env.CK3_DATA_TYPES;
+const tableDir = process.env.TIGER_TABLES ?? join(import.meta.dirname, "../tiger-tables/src/ck3/include");
+if (!dumpDir) {
   console.error("Set CK3_DATA_TYPES to the CK3 data_types export directory.");
   process.exit(1);
 }
-const WRITE = process.argv.includes("--write");
 
-// The Ck3Datatype enum is the set of game types tiger models. An official type name that is not
-// in it (about 63 GUI/widget types, and a few like Rite) cannot be wrapped in Ck3(...); we fall
-// back to Unknown so the entry still compiles and still clears the "unknown datafunction" report.
-const CK3_TYPES = new Set(
-  Array.from(
-    readFileSync(join(TIGER_DIR, "datatypes.rs"), "utf8")
-      .match(/pub enum Ck3Datatype \{([\s\S]*?)\n\}/)[1]
-      .matchAll(/^\s+([A-Z][A-Za-z0-9]*)/gm),
-  ).map((m) => m[1]),
-);
+const tables = new Map([
+  ["Global promote", "global-promotes"],
+  ["Global function", "global-functions"],
+  ["Promote", "promotes"],
+  ["Function", "functions"],
+]);
+const entries = new Map([...tables.keys()].map((kind) => [kind, new Map()]));
+const dumpTypes = new Set();
+const ignoredHeaders = [];
 
-const HEADER_RE = /^(?:(?<scope>[A-Za-z_][\w]*)\.)?(?<name>[A-Za-z_][\w]*)(?:\((?<args>[^)]*)\))?$/;
-const DEF_RE = /^Definition type:\s*(?<kind>.+)$/;
-const RET_RE = /^Return type:\s*(?<rtype>.+)$/;
-
-// Primitive / engine return types tiger already models natively. Game types wrap in Ck3(...).
-// [unregistered] and a few engine containers we cannot name become Unknown.
-const NATIVE = new Set(["bool", "int", "float", "void", "CString", "CFixedPoint", "CVector2f", "CVector3f", "CVector4f"]);
-const RET_MAP = {
-  bool: "bool", int32: "int32", int64: "int32", uint32: "int32", float: "float", void: "void",
-  CString: "CString", CUTF8String: "CString", CFixedPoint: "CFixedPoint",
-  CVector2f: "CVector2f", CVector3f: "CVector3f", CVector4f: "CVector4f",
-};
-
-function parseFile(text) {
-  const entries = [];
-  let header = null;
-  for (const raw of text.split(/\r?\n/)) {
-    const line = raw.trim();
-    const h = HEADER_RE.exec(line);
-    if (h && !line.startsWith("Definition") && !line.startsWith("Return") && !line.startsWith("Description") && !line.startsWith("Macro replacement")) {
-      header = { scope: h.groups.scope ?? null, name: h.groups.name, args: h.groups.args ?? "", kind: null, rtype: null };
+for (const file of readdirSync(dumpDir).filter((name) => name.endsWith(".txt")).sort()) {
+  const text = readFileSync(join(dumpDir, file), "utf8").replaceAll("\r\n", "\n");
+  for (const part of text.split(/^ *-{5,} *$/m)) {
+    const lines = part.trim().split("\n");
+    const [header] = lines;
+    if (!header) continue;
+    const kind = lines.find((line) => line.startsWith("Definition type: "))?.slice(17);
+    if (kind === "Type") {
+      dumpTypes.add(header);
       continue;
     }
-    const d = DEF_RE.exec(line);
-    if (d && header) { header.kind = d.groups.kind.trim(); continue; }
-    const r = RET_RE.exec(line);
-    if (r && header) { header.rtype = r.groups.rtype.trim(); entries.push(header); header = null; }
-  }
-  return entries;
-}
+    if (!tables.has(kind)) continue;
 
-function argCount(args) { const t = args.trim(); return t === "" ? 0 : t.split(",").length; }
-function argsToken(n) { return n === 0 ? "Args::Args(&[])" : `Args::Args(&[${Array(n).fill("DType(Unknown)").join(", ")}])`; }
-function rtypeToken(r) {
-  if (!r || r === "[unregistered]") return "Unknown";
-  if (RET_MAP[r]) return RET_MAP[r];
-  if (/^[A-Z][\w]*$/.test(r) && CK3_TYPES.has(r)) return `Ck3(${r})`;
-  return "Unknown";
-}
+    const match = /^(?:(?<owner>\w+)\.)?(?<name>\w+)(?:\((?<args>[^)]*)\))?$/.exec(header);
+    if (!match) {
+      ignoredHeaders.push(`${file}: ${header}`);
+      continue;
+    }
 
-// --- parse official dump ---
-const files = readdirSync(DUMP_DIR).filter((f) => f.endsWith(".txt"));
-const promotes = []; // {name, scope, nargs, rtype}
-const functions_ = [];
-const globalPromotes = []; // {name, nargs, rtype}
-const globalFunctions = [];
-for (const f of files) {
-  for (const e of parseFile(readFileSync(join(DUMP_DIR, f), "utf8"))) {
-    const rec = { name: e.name, scope: e.scope, nargs: argCount(e.args), rtype: e.rtype };
-    if (e.kind === "Promote") promotes.push(rec);
-    else if (e.kind === "Function") functions_.push(rec);
-    else if (e.kind === "Global promote") globalPromotes.push(rec);
-    else if (e.kind === "Global function") globalFunctions.push(rec);
+    const { owner, name, args = "" } = match.groups;
+    // CK3 includes lowercase game concept keys among its exported global functions.
+    if (kind === "Global function" && !/[A-Z]/.test(name)) continue;
+
+    const returnType = lines.find((line) => line.startsWith("Return type: "))?.slice(13);
+    if (!returnType) throw new Error(`Missing return type: ${header}`);
+    const arity = args.trim() ? args.split(",").length : 0;
+    const key = owner ? `${owner}.${name}` : name;
+    const previous = entries.get(kind).get(key);
+    if (previous && (previous.arity !== arity || previous.returnType !== returnType)) {
+      throw new Error(`Conflicting ${kind} export: ${key}`);
+    }
+    entries.get(kind).set(key, { key, owner, name, arity, returnType });
   }
 }
 
-// --- read existing tiger tables ---
-function existing(file) {
-  const set = new Set();
-  const text = readFileSync(join(TIGER_DIR, file), "utf8");
-  for (const m of text.matchAll(/^\s*\("([^"]+)",\s*([^,]+),/gm)) {
-    set.add(`${m[1]}|${m[2].trim()}`);
+const declaredTypes = (file, pattern) =>
+  new Set([...readFileSync(file, "utf8").matchAll(pattern)].map((match) => match[1]));
+const nativeTypes = declaredTypes(join(tableDir, "../../datatype.rs"), /^    "(\w+)" => Datatype::/gm);
+const existingTypes = declaredTypes(join(tableDir, "datatypes.rs"), /^    (\w+),\r?$/gm);
+const newTypes = [...dumpTypes].filter((name) => !nativeTypes.has(name) && !existingTypes.has(name)).sort();
+const gameTypes = new Set([...existingTypes, ...newTypes]);
+
+function typeToken(type) {
+  if (type === "[unregistered]") return "Unknown";
+  if (type === "_null_type_") return "void";
+  if (nativeTypes.has(type)) return type;
+  if (gameTypes.has(type)) return `Ck3(${type})`;
+  throw new Error(`Unknown exported type: ${type}`);
+}
+
+function signature(entry, kind) {
+  const { key, owner, name, arity } = entry;
+  const promoteKind = kind === "Function" ? "Promote" : "Global promote";
+  const isFunction = kind === "Function" || kind === "Global function";
+  const promote = isFunction ? entries.get(promoteKind).get(key) : undefined;
+  const identityMethod = owner && (name === "Self" || name === "AccessSelf");
+  let returnType = entry.returnType;
+  // Unregistered functions can be terminal aliases for promotes, or return an opaque engine value.
+  if (returnType === "[unregistered]") {
+    if (identityMethod) returnType = owner;
+    else if (promote && promote.arity === arity) returnType = promote.returnType;
   }
-  return set;
+  return { arity, returnToken: typeToken(returnType) };
 }
-function existingNames(file) {
-  const set = new Set();
-  const text = readFileSync(join(TIGER_DIR, file), "utf8");
-  for (const m of text.matchAll(/^\s*\("([^"]+)"/gm)) set.add(m[1]);
-  return set;
-}
-const existP = existing("data_promotes.rs");
-const existF = existing("data_functions.rs");
-const existGP = existingNames("data_global_promotes.rs");
-const existGF = existingNames("data_global_functions.rs");
 
-// --- diff ---
-function scopeToken(s) { return (/^[A-Z][\w]*$/.test(s) && CK3_TYPES.has(s)) ? `Ck3(${s})` : "TopScope"; }
-// Dedupe: the dump can list the same name+scope twice (a Function and a Promote definition),
-// where one has a registered return type and the other is [unregistered]. Keep the typed one.
-function dedupe(list) {
-  const map = new Map();
-  for (const e of list) {
-    const key = `${e.name}|${e.scope ?? ""}`;
-    const prev = map.get(key);
-    const typed = e.rtype && e.rtype !== "[unregistered]";
-    const prevTyped = prev && prev.rtype && prev.rtype !== "[unregistered]";
-    if (!prev || (typed && !prevTyped)) map.set(key, e);
+function existingRows(table) {
+  const path = join(tableDir, `data_${table.replaceAll("-", "_")}.rs`);
+  const rows = new Map();
+  for (const line of readFileSync(path, "utf8").split(/\r?\n/)) {
+    if (!line.startsWith('    ("')) continue;
+    const match = /^    \("(?<name>[^"]+)", (?:(?<owner>\w+(?:\(\w+\))?), )?Args::(?:(?:Args\(&\[(?<args>.*)\]\))|(?<unknown>Unknown)), (?<returnToken>.+)\),$/.exec(line);
+    if (!match) throw new Error(`Cannot read ${path}: ${line}`);
+    const { name, owner, args, unknown, returnToken } = match.groups;
+    const ownerType = owner?.replace(/^Ck3\((\w+)\)$/, "$1");
+    const key = ownerType ? `${ownerType}.${name}` : name;
+    // Each currently annotated argument is one invocation such as DType(Ck3(Title)).
+    const arity = unknown ? null : [...args.matchAll(/(?:DType|IType|Choice)\(/g)].length;
+    rows.set(key, { arity, args, returnToken });
   }
-  return [...map.values()];
-}
-// Only typed entries are added. A [unregistered] entry is a text macro, not a data function.
-const typed = (e) => e.rtype && e.rtype !== "[unregistered]";
-const promotesU = dedupe(promotes).filter(typed);
-const functionsU = dedupe(functions_).filter(typed);
-const globalPromotesU = dedupe(globalPromotes).filter(typed);
-const globalFunctionsU = dedupe(globalFunctions).filter(typed);
-
-const newP = promotesU.filter((e) => !existP.has(`${e.name}|${scopeToken(e.scope)}`));
-const newF = functionsU.filter((e) => !existF.has(`${e.name}|${scopeToken(e.scope)}`));
-const newGP = globalPromotesU.filter((e) => !existGP.has(e.name));
-const newGF = globalFunctionsU.filter((e) => !existGF.has(e.name));
-const newG = [...newGP, ...newGF];
-
-console.log("official methods: promotes=" + promotesU.length + "  functions=" + functionsU.length + "  globalPromotes=" + globalPromotesU.length + "  globalFunctions=" + globalFunctionsU.length);
-console.log("NEW (tiger is missing): promotes=" + newP.length + "  functions=" + newF.length + "  globalPromotes=" + newGP.length + "  globalFunctions=" + newGF.length);
-
-// Do the new entries cover the false-positive names we measured?
-const wanted = ["GetRite", "HasClericalRegion", "And3", "IsClericalRegion", "GetTenet", "Rite", "Nor", "GetMainRite", "GetPatron"];
-console.log("\ncoverage of measured false positives:");
-for (const w of wanted) {
-  const hit = [...newP, ...newF, ...newG].some((e) => e.name === w);
-  console.log("  " + w + ": " + (hit ? "covered" : "STILL MISSING"));
+  return rows;
 }
 
-if (WRITE) {
-  const pLines = newP.sort((a, b) => a.name.localeCompare(b.name)).map((e) => `    ("${e.name}", ${scopeToken(e.scope)}, ${argsToken(e.nargs)}, ${rtypeToken(e.rtype)}),`);
-  const fLines = newF.sort((a, b) => a.name.localeCompare(b.name)).map((e) => `    ("${e.name}", ${scopeToken(e.scope)}, ${argsToken(e.nargs)}, ${rtypeToken(e.rtype)}),`);
-  const gpLines = newGP.sort((a, b) => a.name.localeCompare(b.name)).map((e) => `    ("${e.name}", ${argsToken(e.nargs)}, ${rtypeToken(e.rtype)}),`);
-  const gfLines = newGF.sort((a, b) => a.name.localeCompare(b.name)).map((e) => `    ("${e.name}", ${argsToken(e.nargs)}, ${rtypeToken(e.rtype)}),`);
-  writeFileSync(join(import.meta.dirname, "generated-promotes.rs.txt"), pLines.join("\n") + "\n");
-  writeFileSync(join(import.meta.dirname, "generated-functions.rs.txt"), fLines.join("\n") + "\n");
-  writeFileSync(join(import.meta.dirname, "generated-global-promotes.rs.txt"), gpLines.join("\n") + "\n");
-  writeFileSync(join(import.meta.dirname, "generated-global-functions.rs.txt"), gfLines.join("\n") + "\n");
-  console.log("\nwrote promotes=" + pLines.length + " functions=" + fLines.length + " globalPromotes=" + gpLines.length + " globalFunctions=" + gfLines.length);
+const generated = new Map([["datatypes", newTypes.map((type) => `    ${type},`)]]);
+const differences = [];
+const currentTables = new Map([...tables].map(([kind, file]) => [kind, existingRows(file)]));
+for (const [kind, table] of tables) {
+  const existing = currentTables.get(kind);
+  const exported = entries.get(kind);
+  const rows = [];
+  for (const [key, entry] of [...exported].sort(([a], [b]) => a.localeCompare(b, "en"))) {
+    const { arity, returnToken } = signature(entry, kind);
+    const current = existing.get(key);
+    if (current) {
+      const arityDiffers = arity !== current.arity;
+      const returnDiffers = returnToken !== "Unknown" && returnToken !== current.returnToken;
+      if (arityDiffers || returnDiffers) {
+        differences.push(`${kind}: ${key} (${current.arity ?? "?"}) -> ${current.returnToken}; export (${arity}) -> ${returnToken}`);
+      }
+      continue;
+    }
+    const promoteKind = kind === "Function" ? "Promote" : "Global promote";
+    const isTerminalAlias = (kind === "Function" || kind === "Global function")
+      && entry.returnType === "[unregistered]";
+    const promote = isTerminalAlias ? currentTables.get(promoteKind).get(key) : undefined;
+    const sameSignature = promote?.arity === arity && promote.returnToken === returnToken;
+    const args = sameSignature ? promote.args : Array(arity).fill("DType(Unknown)").join(", ");
+    const owner = entry.owner ? `${typeToken(entry.owner)}, ` : "";
+    rows.push(`    ("${entry.name}", ${owner}Args::Args(&[${args}]), ${returnToken}),`);
+  }
+  const absent = [...existing.keys()].filter((key) => !exported.has(key)).length;
+  console.log(`${kind}: ${exported.size} exported, ${rows.length} new, ${absent} existing only`);
+  generated.set(table, rows);
+}
+
+console.log(`Types: ${dumpTypes.size} exported, ${newTypes.length} new`);
+for (const header of ignoredHeaders) console.log(`Unparsed export header: ${header}`);
+console.log(`Existing signature differences to review: ${differences.length}`);
+for (const difference of differences) console.log(difference);
+
+if (process.argv.includes("--write")) {
+  for (const [table, rows] of generated) {
+    writeFileSync(join(import.meta.dirname, `generated-${table}.rs.txt`), rows.length ? rows.join("\n") + "\n" : "");
+  }
 }

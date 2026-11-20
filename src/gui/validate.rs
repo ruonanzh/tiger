@@ -401,16 +401,29 @@ pub fn validate_datatype_field(
                             dc.set_sgui_name(name.clone());
                         }
                     }
-                    validate_datatypes(
+                    #[cfg(feature = "ck3")]
+                    let integer_or_vector_index = Game::is_ck3() && key.is("selectedindex");
+                    #[cfg(not(feature = "ck3"))]
+                    let integer_or_vector_index = false;
+                    let found = validate_datatypes(
                         &chain,
                         data,
                         &mut sc,
                         dc,
-                        dtype,
+                        if integer_or_vector_index { Datatype::Unknown } else { dtype },
                         None,
                         format.as_ref(),
                         allow_promote,
                     );
+                    if integer_or_vector_index
+                        && !matches!(
+                            found,
+                            Datatype::Unknown | Datatype::int32 | Datatype::CVector2i
+                        )
+                    {
+                        let msg = format!("selectedindex needs int32 or CVector2i, found {found}");
+                        warn(ErrorKey::Datafunctions).msg(msg).loc(value).push();
+                    }
                 }
                 LocaValue::Error => (),
                 _ => {

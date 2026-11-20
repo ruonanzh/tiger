@@ -593,6 +593,18 @@ impl<'a> ValueParser<'a> {
             }
         }
         let name = text.take_to_token();
+        // CK3 localizations allow horizontal whitespace before an argument list.
+        if Game::is_ck3()
+            && matches!(self.peek(), Some(' ' | '\t'))
+            && self.content_iters[self.content_idx..]
+                .iter()
+                .cloned()
+                .flatten()
+                .find(|c| !matches!(*c, ' ' | '\t'))
+                == Some('(')
+        {
+            self.skip_whitespace();
+        }
         if self.peek() == Some('(') {
             Code { name, arguments: self.parse_code_args() }
         } else {

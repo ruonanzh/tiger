@@ -344,14 +344,12 @@ fn validate_phase(key: &Token, block: &Block, data: &Everything, situation: &Tok
                 &mut sc_builder2(key),
                 validate_duration,
             );
-            vd.field_validated_block("catalysts", |block, data| {
+            vd.field_validated_block("catalysts", validate_catalysts);
+            vd.multi_field_validated_block("dlc_catalysts", |block, data| {
                 let mut vd = Validator::new(block, data);
-
-                vd.unknown_fields(|key, bv| {
-                    data.verify_exists(Item::SituationCatalyst, key);
-                    let mut sc = ScopeContext::new(Scopes::Situation, key);
-                    validate_script_value_no_breakdown(bv, data, &mut sc);
-                });
+                vd.field_item("dlc_feature", Item::DlcFeature);
+                vd.field_validated_block("dlc_enabled_catalysts", validate_catalysts);
+                vd.field_validated_block("fallback_catalysts", validate_catalysts);
             });
         });
     });
@@ -370,6 +368,15 @@ fn validate_phase(key: &Token, block: &Block, data: &Everything, situation: &Tok
                 validate_modifier_set(block, data);
             });
         });
+    });
+}
+
+fn validate_catalysts(block: &Block, data: &Everything) {
+    let mut vd = Validator::new(block, data);
+    vd.unknown_fields(|key, bv| {
+        data.verify_exists(Item::SituationCatalyst, key);
+        let mut sc = ScopeContext::new(Scopes::Situation, key);
+        validate_script_value_no_breakdown(bv, data, &mut sc);
     });
 }
 

@@ -334,6 +334,176 @@ pub fn validate_add_modifier(
     }
 }
 
+pub fn validate_trade_good_price_modifier(
+    key: &Token,
+    block: &Block,
+    _data: &Everything,
+    sc: &mut ScopeContext,
+    mut vd: Validator,
+    _tooltipped: Tooltipped,
+) {
+    if key.lowercase_is("add_price_modifier_for_character") {
+        vd.req_field("character");
+        vd.field_target("character", sc, Scopes::Character);
+    }
+    vd.req_field("type");
+    vd.field_choice("type", &["buy_add", "buy_mult", "sell_add", "sell_mult"]);
+    vd.req_field("trade_good_type");
+    vd.field_target("trade_good_type", sc, Scopes::TradeGoodType);
+    vd.req_field("value");
+    vd.field_script_value("value", sc);
+    validate_mandatory_duration(block, &mut vd, sc);
+}
+
+pub fn validate_competitiveness_modifier_for_character(
+    key: &Token,
+    block: &Block,
+    data: &Everything,
+    sc: &mut ScopeContext,
+    mut vd: Validator,
+    _tooltipped: Tooltipped,
+) {
+    vd.req_field("character");
+    vd.field_target("character", sc, Scopes::Character);
+    vd.req_field("modifier");
+    if let Some(modifier) = vd.field_value("modifier") {
+        data.verify_exists(Item::Modifier, modifier);
+        if key.lowercase_is("add_competitiveness_modifier_for_character") {
+            data.database.validate_call(Item::Modifier, modifier, block, data, sc);
+            data.database.validate_property_use(Item::Modifier, modifier, data, key, key.as_str());
+        }
+    }
+    if key.lowercase_is("add_competitiveness_modifier_for_character") {
+        vd.field_validated_sc("desc", sc, validate_desc);
+        validate_optional_duration(&mut vd, sc);
+    }
+}
+
+pub fn validate_create_trade_monopoly(
+    _key: &Token,
+    _block: &Block,
+    _data: &Everything,
+    sc: &mut ScopeContext,
+    mut vd: Validator,
+    _tooltipped: Tooltipped,
+) {
+    vd.field_choice("type", &["exploitative", "normal"]);
+    vd.field_bool("is_complete");
+    vd.req_field_one_of(&["owning_character", "owning_confederation", "owning_title"]);
+    vd.field_target("owning_character", sc, Scopes::Character);
+    vd.field_target("owning_confederation", sc, Scopes::Confederation);
+    vd.field_target("owning_title", sc, Scopes::LandedTitle);
+    vd.req_field("trade_market");
+    vd.field_target("trade_market", sc, Scopes::TradeMarket);
+    vd.field_target("trade_good_category", sc, Scopes::TradeGoodCategory);
+}
+
+pub fn validate_set_confederation_aspiration(
+    _key: &Token,
+    _block: &Block,
+    _data: &Everything,
+    _sc: &mut ScopeContext,
+    mut vd: Validator,
+    _tooltipped: Tooltipped,
+) {
+    vd.req_field("type");
+    vd.field_item("type", Item::ConfederationAspiration);
+}
+
+pub fn validate_add_toll_exception(
+    _key: &Token,
+    _block: &Block,
+    _data: &Everything,
+    sc: &mut ScopeContext,
+    mut vd: Validator,
+    _tooltipped: Tooltipped,
+) {
+    vd.req_field("target");
+    vd.field_target("target", sc, Scopes::Character);
+    vd.req_field("toll_level");
+    vd.field_item_or_target("toll_level", sc, Item::TollLevel, Scopes::TollLevel);
+    validate_optional_duration(&mut vd, sc);
+}
+
+pub fn validate_add_trade_post_district(
+    _key: &Token,
+    _block: &Block,
+    _data: &Everything,
+    sc: &mut ScopeContext,
+    mut vd: Validator,
+    _tooltipped: Tooltipped,
+) {
+    vd.req_field("district");
+    vd.field_item("district", Item::DistrictType);
+    vd.req_field("owner");
+    vd.field_target("owner", sc, Scopes::Character);
+}
+
+pub fn validate_assign_trader(
+    _key: &Token,
+    _block: &Block,
+    _data: &Everything,
+    sc: &mut ScopeContext,
+    mut vd: Validator,
+    _tooltipped: Tooltipped,
+) {
+    vd.req_field("character");
+    vd.field_target("character", sc, Scopes::Character);
+    vd.req_field("task");
+    vd.field_item("task", Item::TradeTask);
+}
+
+pub fn validate_random_district_building(
+    _key: &Token,
+    _block: &Block,
+    _data: &Everything,
+    sc: &mut ScopeContext,
+    mut vd: Validator,
+    _tooltipped: Tooltipped,
+) {
+    vd.req_field("district");
+    vd.field_item_or_target("district", sc, Item::DistrictType, Scopes::District);
+}
+
+pub fn validate_create_commission_trade_route(
+    _key: &Token,
+    block: &Block,
+    _data: &Everything,
+    sc: &mut ScopeContext,
+    mut vd: Validator,
+    _tooltipped: Tooltipped,
+) {
+    vd.req_field("commissioner");
+    vd.field_target("commissioner", sc, Scopes::Character);
+    vd.req_field("primary_good");
+    vd.field_item_or_target("primary_good", sc, Item::TradeGoodType, Scopes::TradeGoodType);
+    vd.req_field("destination");
+    vd.field_target("destination", sc, Scopes::TradeMarket);
+    validate_mandatory_duration(block, &mut vd, sc);
+    if let Some(name) = vd.field_identifier("save_scope_as", "scope name") {
+        sc.define_name_token(name.as_str(), Scopes::TradeRoute, name, Temporary::No);
+    }
+}
+
+pub fn validate_destroy_trade_route(
+    _key: &Token,
+    bv: &BV,
+    data: &Everything,
+    sc: &mut ScopeContext,
+    _tooltipped: Tooltipped,
+) {
+    match bv {
+        BV::Value(token) => {
+            ValueValidator::new(token, data).choice(&["yes"]);
+        }
+        BV::Block(block) => {
+            let mut vd = Validator::new(block, data);
+            vd.req_field("destroyer");
+            vd.field_target("destroyer", sc, Scopes::Character);
+        }
+    }
+}
+
 pub fn validate_add_truce(
     _key: &Token,
     block: &Block,
@@ -724,6 +894,7 @@ pub fn validate_create_confederation(
     vd.field_validated_sc("name", sc, validate_desc);
     vd.field_target("type", sc, Scopes::ConfederationType);
     vd.field_target("leader", sc, Scopes::DynastyHouse);
+    vd.field_target("leading_title", sc, Scopes::LandedTitle);
     sc.define_name("new_confederation", Scopes::Confederation, key);
 }
 
@@ -737,12 +908,18 @@ pub fn validate_create_dynamic_title(
 ) {
     vd.req_field("tier");
     vd.req_field("name");
-    vd.field_choice("tier", &["duchy", "kingdom", "empire", "hegemony"]);
+    vd.field_choice("tier", &["county", "duchy", "kingdom", "empire", "hegemony"]);
     vd.field_validated_sc("name", sc, validate_desc);
     vd.advice_field("adjective", "changed to adj in 1.13");
     vd.field_validated_sc("adj", sc, validate_desc);
     vd.field_validated_sc("pre", sc, validate_desc);
     vd.field_validated_sc("article", sc, validate_desc);
+    vd.field_item_or_target("type", sc, Item::TitleType, Scopes::TitleType);
+    vd.field_target("holder", sc, Scopes::Character);
+    vd.field_bool("suppress_law_messages");
+    if let Some(name) = vd.field_identifier("save_scope_as", "scope name") {
+        sc.define_name_token(name.as_str(), Scopes::LandedTitle, name, Temporary::No);
+    }
     sc.define_name("new_title", Scopes::LandedTitle, key);
 }
 
@@ -761,7 +938,8 @@ pub fn validate_create_nomad_title(
     vd.field_validated_sc("pre", sc, validate_desc);
     vd.field_validated_sc("adj", sc, validate_desc);
     vd.field_target("holder", sc, Scopes::Character);
-    vd.field_item("government", Item::GovernmentType);
+    vd.field_item_or_target("government", sc, Item::GovernmentType, Scopes::GovernmentType);
+    vd.field_bool("suppress_law_messages");
     if let Some(name) = vd.field_identifier("save_scope_as", "scope name") {
         sc.define_name_token(name.as_str(), Scopes::LandedTitle, name, Temporary::No);
     }
@@ -823,6 +1001,7 @@ pub fn validate_create_title_and_vassal_change(
         sc.define_name_token(name.as_str(), Scopes::TitleAndVassalChange, name, Temporary::No);
     }
     vd.field_bool("add_claim_on_loss");
+    vd.field_bool("suppress_law_messages");
 }
 
 pub fn validate_delay_travel_plan(
@@ -1983,7 +2162,8 @@ pub fn validate_create_adventurer_title(
     vd.field_validated_sc("article", sc, validate_desc);
     vd.field_validated_sc("pre", sc, validate_desc);
     vd.field_validated_sc("adj", sc, validate_desc);
-    vd.field_item("government", Item::GovernmentType);
+    vd.field_item_or_target("government", sc, Item::GovernmentType, Scopes::GovernmentType);
+    vd.field_bool("suppress_law_messages");
     if let Some(name) = vd.field_identifier("save_scope_as", "scope name") {
         sc.define_name_token(name.as_str(), Scopes::LandedTitle, name, Temporary::No);
     }
@@ -2028,14 +2208,24 @@ pub fn validate_start_best_war(
 
 pub fn validate_create_maa_regiment(
     _key: &Token,
-    _block: &Block,
-    _data: &Everything,
+    bv: &BV,
+    data: &Everything,
     sc: &mut ScopeContext,
-    mut vd: Validator,
     _tooltipped: Tooltipped,
 ) {
+    let block = match bv {
+        BV::Value(token) => {
+            if !data.item_exists(Item::MenAtArms, token.as_str()) {
+                validate_target(token, data, sc, Scopes::MenAtArms);
+            }
+            return;
+        }
+        BV::Block(block) => block,
+    };
+    let mut vd = Validator::new(block, data);
+    vd.set_case_sensitive(false);
     vd.req_field_one_of(&["type", "type_of"]);
-    vd.field_item("type", Item::MenAtArms);
+    vd.field_item_or_target("type", sc, Item::MenAtArms, Scopes::MenAtArms);
     vd.field_target("type_of", sc, Scopes::Regiment);
     vd.field_bool("check_can_recruit");
     vd.field_target("title", sc, Scopes::LandedTitle);
@@ -2087,7 +2277,9 @@ pub fn validate_give_noble_family_title(
     vd.field_validated_sc("name", sc, validate_desc);
     vd.field_choice("tier", &["county", "duchy"]);
     vd.field_validated_sc("article", sc, validate_desc);
-    vd.field_item("government", Item::GovernmentType);
+    vd.field_item_or_target("government", sc, Item::GovernmentType, Scopes::GovernmentType);
+    vd.field_bool("suppress_law_messages");
+    vd.field_target("liege", sc, Scopes::Character);
     if let Some(name) = vd.field_identifier("save_scope_as", "scope name") {
         sc.define_name_token(name.as_str(), Scopes::LandedTitle, name, Temporary::No);
     }
@@ -2715,7 +2907,8 @@ pub fn validate_create_domicile_title(
     vd.req_field("holder");
     vd.field_target("holder", sc, Scopes::Character);
     vd.req_field("government");
-    vd.field_item("government", Item::GovernmentType);
+    vd.field_item_or_target("government", sc, Item::GovernmentType, Scopes::GovernmentType);
+    vd.field_bool("suppress_law_messages");
     if let Some(token) = block.get_field_value("government")
         && let Some((_, government)) =
             data.database.get_key_block(Item::GovernmentType, token.as_str())

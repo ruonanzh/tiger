@@ -6,6 +6,7 @@ use crate::db::{Db, DbKind};
 use crate::desc::validate_desc;
 use crate::everything::Everything;
 use crate::game::GameFlags;
+use crate::helpers::TigerHashSet;
 use crate::item::{Item, ItemLoader};
 use crate::modif::validate_modifs;
 use crate::scopes::Scopes;
@@ -15,9 +16,11 @@ use crate::tooltipped::Tooltipped;
 use crate::validate::validate_modifiers_with_base;
 use crate::validator::Validator;
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub struct Building {
     is_upgrade: bool,
+    in_great_district: bool,
+    in_duchy_capital_district: bool,
 }
 
 inventory::submit! {
@@ -26,7 +29,7 @@ inventory::submit! {
 
 impl Building {
     pub fn new() -> Self {
-        Self { is_upgrade: false }
+        Self::default()
     }
 
     pub fn add(db: &mut Db, key: Token, block: Block) {
@@ -42,6 +45,32 @@ impl Building {
         }
         for upgrade in upgrades {
             db.set_property(Item::Building, &upgrade, "is_upgrade");
+        }
+
+        for (district_type, property) in [
+            ("great_district", "in_great_district"),
+            ("duchy_capital", "in_duchy_capital_district"),
+        ] {
+            let mut buildings = Vec::new();
+            for (_, district) in db.iter_key_block(Item::DistrictType) {
+                if district.field_value_is("type", district_type) {
+                    buildings
+                        .extend(district.get_field_value("primary_building").map(Token::as_str));
+                    if let Some(list) = district.get_field_block("buildings") {
+                        buildings.extend(list.iter_values().map(Token::as_str));
+                    }
+                }
+            }
+
+            let mut visited = TigerHashSet::default();
+            while let Some(building) = buildings.pop() {
+                if visited.insert(building)
+                    && let Some((_, block)) = db.get_key_block(Item::Building, building)
+                {
+                    buildings.extend(block.get_field_value("next_building").map(Token::as_str));
+                    db.set_property(Item::Building, building, property);
+                }
+            }
         }
     }
 }
@@ -110,7 +139,8 @@ impl DbKind for Building {
             sc_builder,
         );
 
-        let is_great_building = block.field_value_is("type", "great_building");
+        let is_legacy_great_building = block.field_value_is("type", "great_building");
+        let is_great_building = self.in_great_district || is_legacy_great_building;
         if is_great_building {
             vd.field_trigger_builder("can_rebuild", Tooltipped::Yes, sc_builder);
         } else {
@@ -141,7 +171,7 @@ impl DbKind for Building {
         vd.field_script_value_rooted("cost_piety", Scopes::Character);
         vd.field_script_value_rooted("cost_prestige", Scopes::Character);
         // The docs say this is a fixed cost, and that great buildings use `rebuild_cost` instead
-        if is_great_building {
+        if is_legacy_great_building {
             vd.ban_field("cost", || "buildings other than great buildings");
         } else {
             vd.field_validated_block("cost", validate_fixed_cost);
@@ -150,7 +180,8 @@ impl DbKind for Building {
         vd.field_item("next_building", Item::Building);
         vd.field_validated_rooted("effect_desc", Scopes::None, validate_desc);
 
-        let is_duchy_capital = block.get_field_value("type").is_some_and(|t| t.is("duchy_capital"));
+        let is_duchy_capital =
+            self.in_duchy_capital_district || block.field_value_is("type", "duchy_capital");
         validate_modifiers(&mut vd, is_duchy_capital);
         vd.multi_field_validated_block("trade_good_need", |block, data| {
             let mut vd = Validator::new(block, data);
@@ -223,8 +254,11 @@ impl DbKind for Building {
     }
 
     fn set_property(&mut self, _key: &Token, _block: &Block, property: &str) {
-        if property == "is_upgrade" {
-            self.is_upgrade = true;
+        match property {
+            "is_upgrade" => self.is_upgrade = true,
+            "in_great_district" => self.in_great_district = true,
+            "in_duchy_capital_district" => self.in_duchy_capital_district = true,
+            _ => (),
         }
     }
 }
@@ -311,6 +345,18 @@ fn validate_modifiers(vd: &mut Validator, is_duchy_capital: bool) {
         let vd = Validator::new(block, data);
         validate_modifs(block, data, ModifKinds::Character, vd);
     });
+    for (field, kinds) in [
+        ("character_rite_modifier", ModifKinds::Character),
+        ("province_rite_modifier", ModifKinds::Province),
+    ] {
+        vd.multi_field_validated_block(field, |block, data| {
+            let mut vd = Validator::new(block, data);
+            vd.req_field_one_of(&["parameter", "not_parameter"]);
+            vd.field_item("parameter", Item::DoctrineParameter);
+            vd.field_item("not_parameter", Item::DoctrineParameter);
+            validate_modifs(block, data, kinds, vd);
+        });
+    }
     vd.multi_field_validated_block("character_culture_modifier", |block, data| {
         let mut vd = Validator::new(block, data);
         vd.req_field("parameter");
@@ -336,20 +382,20 @@ fn validate_modifiers(vd: &mut Validator, is_duchy_capital: bool) {
         validate_modifs(block, data, ModifKinds::Province, vd);
     });
     vd.replaced_field("province_faith_modifier", "province_rite_modifier");
-    vd.multi_field_validated_block("province_rite_modifier", |block, data| {
-        let mut vd = Validator::new(block, data);
-        vd.req_field("parameter");
-        vd.field_item("parameter", Item::DoctrineParameter);
-        validate_modifs(block, data, ModifKinds::Province, vd);
-    });
-    vd.multi_field_validated_block("province_terrain_modifier", |block, data| {
-        let mut vd = Validator::new(block, data);
-        vd.field_item("parameter", Item::CultureParameter);
-        vd.field_item("terrain", Item::Terrain);
-        vd.field_bool("is_coastal");
-        vd.field_bool("is_riverside");
-        validate_modifs(block, data, ModifKinds::Province, vd);
-    });
+    for (field, kinds) in [
+        ("province_terrain_modifier", ModifKinds::Province),
+        ("market_terrain_modifier", ModifKinds::TradeMarket),
+    ] {
+        vd.multi_field_validated_block(field, |block, data| {
+            let mut vd = Validator::new(block, data);
+            vd.field_item("parameter", Item::CultureParameter);
+            vd.field_item("not_parameter", Item::CultureParameter);
+            vd.field_item("terrain", Item::Terrain);
+            vd.field_bool("is_coastal");
+            vd.field_bool("is_riverside");
+            validate_modifs(block, data, kinds, vd);
+        });
+    }
     vd.multi_field_validated_block("province_dynasty_modifier", |block, data| {
         let mut vd = Validator::new(block, data);
         vd.req_field("county_holder_dynasty_perk");

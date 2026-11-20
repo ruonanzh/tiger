@@ -19,6 +19,14 @@ inventory::submit! {
     ItemLoader::Normal(GameFlags::Ck3, Item::ConfederationType, ConfederationType::add)
 }
 
+inventory::submit! {
+    ItemLoader::Normal(GameFlags::Ck3, Item::ConfederationAspiration, add_confederation_aspiration)
+}
+
+fn add_confederation_aspiration(db: &mut Db, key: Token, _block: Block) {
+    db.add_flag(Item::ConfederationAspiration, key);
+}
+
 impl ConfederationType {
     pub fn add(db: &mut Db, key: Token, block: Block) {
         db.add(Item::ConfederationType, key, block, Box::new(Self {}));
@@ -42,7 +50,18 @@ impl DbKind for ConfederationType {
 
         let mut vd = Validator::new(block, data);
         vd.field_bool("house_based_confederation");
-        let house_based = block.get_field_bool("house_based_confederation").unwrap_or(false);
+        vd.field_choice("confederation_base", &["character", "house", "title"]);
+        vd.field_integer("diplomatic_icon_frame_index");
+        let base = block.get_field_value("confederation_base").map_or_else(
+            || {
+                if block.field_value_is("house_based_confederation", "yes") {
+                    "house"
+                } else {
+                    "character"
+                }
+            },
+            Token::as_str,
+        );
 
         vd.field_script_value_builder("cohesion_base_change_monthly", |key| {
             let mut sc = ScopeContext::new(Scopes::Confederation, key);
@@ -80,7 +99,7 @@ impl DbKind for ConfederationType {
                     validate_parameter_value(param, value);
                 });
             });
-            validate_confederation_modifiers(&mut vd, house_based);
+            validate_confederation_modifiers(&mut vd, base);
         });
 
         if levels > 0 {
@@ -112,11 +131,38 @@ impl DbKind for ConfederationType {
         vd.field_trigger_builder("is_valid_member_house", Tooltipped::No, sc_house_builder);
         vd.field_effect_builder("on_member_house_joined", Tooltipped::No, sc_house_builder);
         vd.field_effect_builder("on_member_house_left", Tooltipped::No, sc_house_builder);
+
+        let sc_title_builder = |key: &Token| {
+            let mut sc = ScopeContext::new(Scopes::Confederation, key);
+            sc.define_name("title", Scopes::LandedTitle, key);
+            sc
+        };
+        vd.field_script_value_builder("cohesion_base_change_per_title_monthly", sc_title_builder);
+        vd.field_trigger_builder("is_valid_member_title", Tooltipped::No, sc_title_builder);
+        vd.field_effect_builder("on_member_title_joined", Tooltipped::No, sc_title_builder);
+        vd.field_effect_builder("on_member_title_left", Tooltipped::No, sc_title_builder);
+
+        vd.field_trigger_builder(
+            "can_receive_modifiers_from_confederation",
+            Tooltipped::No,
+            |key| {
+                let mut sc = ScopeContext::new(Scopes::Confederation, key);
+                sc.define_name("character", Scopes::Character, key);
+                sc.define_name("house", Scopes::DynastyHouse, key);
+                sc
+            },
+        );
+        vd.field_trigger_builder("member_would_join_war", Tooltipped::No, |key| {
+            let mut sc = ScopeContext::new(Scopes::Confederation, key);
+            sc.define_name("enemy", Scopes::Character, key);
+            sc.define_name("ally", Scopes::Character, key);
+            sc
+        });
     }
 }
 
-fn validate_confederation_modifiers(vd: &mut Validator, house_based: bool) {
-    for field in &[
+fn validate_confederation_modifiers(vd: &mut Validator, base: &str) {
+    let house_fields = [
         "leading_house_head",
         "leading_house_member_not_head",
         "leading_house_member",
@@ -129,14 +175,27 @@ fn validate_confederation_modifiers(vd: &mut Validator, house_based: bool) {
         "any_member_house_head",
         "any_member_house_member_not_head",
         "any_member_house_member",
-    ] {
-        if house_based {
-            vd.field_validated_block(field, |block, data| {
-                let vd = Validator::new(block, data);
-                validate_modifs(block, data, ModifKinds::Character, vd);
-            });
-        } else {
-            vd.ban_field(field, || "house based confederations");
+    ];
+    let title_fields = [
+        "leading_title_holder",
+        "leading_title_noble_family",
+        "leading_title_landed_vassal",
+        "member_title_holder",
+        "member_title_noble_family",
+        "member_title_landed_vassal",
+    ];
+    for (required_base, fields) in
+        [("house", house_fields.as_slice()), ("title", title_fields.as_slice())]
+    {
+        for field in fields {
+            if base == required_base {
+                vd.field_validated_block(field, |block, data| {
+                    let vd = Validator::new(block, data);
+                    validate_modifs(block, data, ModifKinds::Character, vd);
+                });
+            } else {
+                vd.ban_field(field, || format!("`confederation_base = {required_base}`"));
+            }
         }
     }
 }

@@ -157,6 +157,11 @@ bitflags! {
         #[cfg(feature = "ck3")] const TradeRoute = 1<<86;
         #[cfg(feature = "ck3")] const TollLevel = 1<<87;
         #[cfg(feature = "ck3")] const BuildingType = 1<<88;
+        #[cfg(feature = "ck3")] const TradeMonopoly = 1<<89;
+        #[cfg(feature = "ck3")] const Building = 1<<90;
+        #[cfg(feature = "ck3")] const Law = 1<<91;
+        #[cfg(feature = "ck3")] const MenAtArms = 1<<92;
+        #[cfg(feature = "ck3")] const TitleType = 1<<93;
 
         #[cfg(feature = "vic3")] const Battle = 1<<16;
         #[cfg(feature = "vic3")] const BattleSide = 1<<17;
@@ -468,6 +473,9 @@ pub enum ArgumentValue {
     Scope(Scopes),
     /// The value must be the name of an item of the given item type.
     Item(Item),
+    /// The value must be one of these hard-coded options.
+    #[cfg(feature = "ck3")]
+    Choice(&'static [&'static str]),
     /// The value can be either a Scope or an Item
     #[cfg(any(feature = "ck3", feature = "vic3", feature = "eu5"))]
     ScopeOrItem(Scopes, Item),
@@ -475,7 +483,7 @@ pub enum ArgumentValue {
     #[cfg(feature = "ck3")]
     TraitTrack,
     /// The value must be the name of a modif
-    #[cfg(any(feature = "vic3", feature = "imperator", feature = "eu5"))]
+    #[cfg(any(feature = "ck3", feature = "vic3", feature = "imperator", feature = "eu5"))]
     Modif,
     /// The value must be a single word
     #[cfg(any(feature = "vic3", feature = "ck3", feature = "eu5"))]
@@ -484,7 +492,7 @@ pub enum ArgumentValue {
     #[cfg(feature = "ck3")]
     Index,
     /// The value consists of multiple arguments separated by `|`
-    #[cfg(feature = "eu5")]
+    #[cfg(any(feature = "ck3", feature = "eu5"))]
     Multiple(&'static [ArgumentValue]),
     /// The value can be anything
     UncheckedValue,

@@ -287,6 +287,7 @@ pub enum Item {
     #[cfg(feature = "ck3")] CohesionLevelParameter,
     #[cfg(feature = "ck3")] CombatEffect,
     #[cfg(feature = "ck3")] CombatPhaseEvent,
+    #[cfg(feature = "ck3")] ConfederationAspiration,
     #[cfg(feature = "ck3")] ConfederationType,
     #[cfg(feature = "ck3")] ConnectionArrow,
     #[cfg(feature = "ck3")] CouncilPosition,
@@ -456,6 +457,7 @@ pub enum Item {
     #[cfg(feature = "ck3")] TaxSlotType,
     #[cfg(feature = "ck3")] Tenet,
     #[cfg(feature = "ck3")] Title,
+    #[cfg(feature = "ck3")] TitleType,
     #[cfg(feature = "ck3")] TitleHistory,
     #[cfg(feature = "ck3")] TraitCategory,
     #[cfg(feature = "ck3")] TraitFlag,
@@ -1340,6 +1342,8 @@ impl Item {
             #[cfg(feature = "ck3")]
             Item::DistrictType => "common/districts/",
             #[cfg(feature = "ck3")]
+            Item::TitleType => "common/title_types/",
+            #[cfg(feature = "ck3")]
             Item::Ck3Road => "common/roads/road_types/",
             #[cfg(feature = "ck3")]
             Item::RoadModifiers => "common/roads/road_modifiers/",
@@ -1377,6 +1381,8 @@ impl Item {
             Item::CombatEffect => "common/combat_effects/",
             #[cfg(feature = "ck3")]
             Item::CombatPhaseEvent => "common/combat_phase_events/",
+            #[cfg(feature = "ck3")]
+            Item::ConfederationAspiration => "common/confederation_aspirations/",
             #[cfg(feature = "ck3")]
             Item::ConfederationType => "common/confederation_types/",
             #[cfg(feature = "ck3")]

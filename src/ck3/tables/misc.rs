@@ -192,7 +192,7 @@ pub const CURRENCIES_CK3: &[&str] = &[
     "barter_goods",
 ];
 
-/// LAST UPDATED CK3 VERSION 1.20.1
+/// LAST UPDATED CK3 VERSION 1.21.0.3
 /// Taken from `has_dlc_feature` in triggers.log
 pub const DLC_FEATURES_CK3: &[&str] = &[
     "garments_of_the_hre",
@@ -239,6 +239,8 @@ pub const DLC_FEATURES_CK3: &[&str] = &[
     "symbols_of_authority",
     "songs_of_the_realm",
     "by_god_alone",
+    "playable_republics",
+    "silk_and_silver",
 ];
 
 /// A list of music provided by DLCs, for people who don't have them
@@ -444,8 +446,7 @@ pub const DLC_MUSIC: &[&str] = &[
     "group_ce3_mood",
 ];
 
-// LAST UPDATED CK3 VERSION 1.20.1
-// taken from the governments .info file
+// Taken from the governments .info file and vanilla definitions.
 pub const GOVERNMENT_RULES: &[&str] = &[
     "create_cadet_branches",
     "court_generate_spouses",
@@ -498,6 +499,29 @@ pub const GOVERNMENT_RULES: &[&str] = &[
     "dynasty_named_non_independent_landed_rulers",
     "allow_accolades",
     "allow_as_base_for_baronies",
+    "affected_by_prosperity",
+    "can_have_vassal_suzerain",
+    "can_sponsor_construction",
+    "distribution_trade_routes",
+    "profit_trade_routes",
+    "trade_post",
+    "uses_assembly",
+];
+
+// Taken from the government_has_mechanic trigger in triggers.log.
+pub const GOVERNMENT_MECHANICS: &[&str] = &[
+    "feudal",
+    "mercenary",
+    "holy_order",
+    "clan",
+    "theocracy",
+    "administrative",
+    "landless_adventurer",
+    "herder",
+    "nomad",
+    "mandala",
+    "merchant",
+    "republic",
 ];
 
 // LAST UPDATED CK3 VERSION 1.20.1

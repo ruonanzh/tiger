@@ -29,11 +29,17 @@ impl DbKind for Region {
     fn has_property(
         &self,
         _key: &Token,
-        _block: &Block,
+        block: &Block,
         property: &str,
         _data: &Everything,
     ) -> bool {
-        if property == "generates_modifiers" { self.generates_modifiers } else { false }
+        match property {
+            "generates_modifiers" => self.generates_modifiers,
+            "generates_prosperity_modifiers" => {
+                block.field_value_is("generate_prosperity_modifiers", "yes")
+            }
+            _ => false,
+        }
     }
 
     fn validate(&self, key: &Token, block: &Block, data: &Everything) {
@@ -49,7 +55,15 @@ impl DbKind for Region {
             data.verify_exists_implied(Item::ModifierFormat, &modif, key);
         }
 
+        if block.field_value_is("generate_prosperity_modifiers", "yes") {
+            for suffix in ["prosperity_growth", "prosperity_growth_factor"] {
+                let modif = format!("{key}_{suffix}");
+                data.verify_exists_implied(Item::ModifierFormat, &modif, key);
+            }
+        }
+
         vd.field_bool("generate_modifiers");
+        vd.field_bool("generate_prosperity_modifiers");
         vd.field_bool("graphical");
         vd.field_validated_block("color", validate_color);
         vd.advice_field("should_remember_counties_order", "removed in 1.20");

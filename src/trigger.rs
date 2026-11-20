@@ -23,7 +23,7 @@ use crate::hoi4::effect_validation::validate_flag_name;
 use crate::hoi4::variables::validate_variable;
 use crate::item::Item;
 use crate::lowercase::Lowercase;
-#[cfg(any(feature = "vic3", feature = "imperator"))]
+#[cfg(any(feature = "ck3", feature = "vic3", feature = "imperator"))]
 use crate::modif::verify_modif_exists;
 use crate::report::{ErrorKey, Severity, err, fatal, tips, warn};
 use crate::scopes::{
@@ -39,6 +39,8 @@ use crate::validate::{
     validate_inside_iterator, validate_iterator_fields,
 };
 use crate::validator::Validator;
+#[cfg(feature = "ck3")]
+use crate::validator::ValueValidator;
 
 /// Look up a trigger token that evaluates to a trigger value.
 ///
@@ -817,6 +819,12 @@ fn match_trigger_bv(
                 data.verify_exists_max_sev(*i, token, max_sev);
             }
         }
+        #[cfg(feature = "ck3")]
+        Trigger::Modif => {
+            if let Some(token) = bv.expect_value() {
+                verify_modif_exists(token, data, crate::ck3::modif::ModifKinds::Character, max_sev);
+            }
+        }
         Trigger::ScopeOrItem(s, i) => {
             if let Some(token) = bv.expect_value()
                 && !data.item_exists(*i, token.as_str())
@@ -990,6 +998,16 @@ fn match_trigger_bv(
                         // exists = flag:$REASON$ is used in vanilla just to shut up their error.log,
                         // so accept it silently even though it's a no-op.
                     } else {
+                        #[cfg(feature = "ck3")]
+                        if Game::is_ck3()
+                            && !negated
+                            && let Some((first, _)) = token.as_str().split_once('.')
+                            && let Some(scope_name) = first.strip_prefix("scope:")
+                            && !scope_name.is_empty()
+                        {
+                            // A successful existence check on a link also guards its starting scope.
+                            sc.exists_scope(scope_name, token);
+                        }
                         validate_target_ok_this(token, data, sc, Scopes::all_but_none());
 
                         if tooltipped.is_tooltipped()
@@ -1309,8 +1327,14 @@ fn match_trigger_bv(
             }
         }
         #[cfg(any(feature = "ck3", feature = "vic3", feature = "eu5"))]
-        Trigger::Removed(msg, info) => {
-            err(ErrorKey::Removed).msg(*msg).info(*info).loc(name).push();
+        Trigger::Removed(version, info) => {
+            if Game::is_ck3() {
+                let msg = format!("`{name}` was removed in {version}");
+                err(ErrorKey::Removed).msg(msg).info(*info).loc(name).push();
+                must_be_eq = false;
+            } else {
+                err(ErrorKey::Removed).msg(*version).info(*info).loc(name).push();
+            }
         }
         Trigger::UncheckedValue => {
             bv.expect_value();
@@ -1734,6 +1758,8 @@ fn validate_argument_internal(
 ) {
     match validation {
         ArgumentValue::Item(item) => data.verify_exists(item, arg),
+        #[cfg(feature = "ck3")]
+        ArgumentValue::Choice(choices) => ValueValidator::new(arg, data).choice(choices),
         #[cfg(any(feature = "ck3", feature = "vic3", feature = "eu5"))]
         ArgumentValue::Scope(scope) => {
             let stash = sc.stash_builder();
@@ -1760,10 +1786,12 @@ fn validate_argument_internal(
                 sc.unstash_builder(stash);
             }
         }
-        #[cfg(feature = "eu5")]
+        #[cfg(any(feature = "ck3", feature = "eu5"))]
         ArgumentValue::Multiple(specs) => {
-            let args = arg.split('|');
-            // TODO: EU5 if the arguments are all mandatory, also check for not enough arguments
+            let mut args = arg.split('|');
+            if Game::is_ck3() && arg.as_str().is_empty() {
+                args.clear();
+            }
             if args.len() > specs.len() {
                 let msg = format!("too many arguments for trigger; expected {}", specs.len());
                 warn(ErrorKey::Validation).msg(msg).loc(&args[specs.len()]).push();
@@ -1775,10 +1803,17 @@ fn validate_argument_internal(
                 validate_argument_internal(&arg, *spec, data, sc);
             }
         }
-        #[cfg(any(feature = "vic3", feature = "imperator", feature = "eu5"))]
+        #[cfg(any(feature = "ck3", feature = "vic3", feature = "imperator", feature = "eu5"))]
         ArgumentValue::Modif => {
             // TODO: deduce the ModifKinds from the `this` scope
             match Game::game() {
+                #[cfg(feature = "ck3")]
+                Game::Ck3 => verify_modif_exists(
+                    arg,
+                    data,
+                    crate::ck3::modif::ModifKinds::Character,
+                    Severity::Error,
+                ),
                 #[cfg(feature = "vic3")]
                 Game::Vic3 => verify_modif_exists(
                     arg,
@@ -1979,6 +2014,8 @@ pub enum Trigger {
     ScopeOkThis(Scopes),
     /// value is chosen from an item type
     Item(Item),
+    #[cfg(feature = "ck3")]
+    Modif,
     ScopeOrItem(Scopes, Item),
     /// value is chosen from a list given here
     Choice(&'static [&'static str]),
