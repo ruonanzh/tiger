@@ -482,6 +482,9 @@ impl Everything {
             variable_list_scopes
                 .config_override("lover_object_of_importance_2", Scopes::Character | Scopes::Flag);
             variable_scopes.config_override("random_location", Scopes::Province | Scopes::Value);
+            // Vanilla sets this title variable as a flag. Historic Invasions stores numeric 0/1.
+            variable_scopes
+                .config_override("struggle_block_dissolution_faction", Scopes::Bool | Scopes::Value);
             variable_scopes
                 .config_override("task_contract_object", Scopes::Character | Scopes::Artifact);
         }
