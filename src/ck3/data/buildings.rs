@@ -90,6 +90,12 @@ impl DbKind for Building {
         vd.field_validated("garrison_reinforcement_factor", validate_non_dynamic_script_value);
         // TODO: int
         vd.field_validated("construction_time", validate_non_dynamic_script_value);
+        vd.field_script_value_builder("district_level_requirement", sc_builder);
+        vd.multi_field_validated_block("triggered_name", |block, data| {
+            let mut vd = Validator::new(block, data);
+            vd.field_trigger_rooted("trigger", Tooltipped::No, Scopes::Province);
+            vd.field_item("reference", Item::Localization);
+        });
         vd.field_choice("type", &["regular", "special", "duchy_capital", "great_building"]);
 
         vd.multi_field_validated_block("assets", |block, data| {
@@ -146,6 +152,30 @@ impl DbKind for Building {
 
         let is_duchy_capital = block.get_field_value("type").is_some_and(|t| t.is("duchy_capital"));
         validate_modifiers(&mut vd, is_duchy_capital);
+        vd.multi_field_validated_block("trade_good_need", |block, data| {
+            let mut vd = Validator::new(block, data);
+            vd.req_field_one_of(&["trade_good", "trade_good_category"]);
+            vd.field_item("trade_good", Item::TradeGoodType);
+            vd.field_item("trade_good_category", Item::TradeGoodCategory);
+            vd.field_validated("amount", validate_non_dynamic_script_value);
+            vd.field_integer("can_be_filled_multiple_times");
+            vd.field_item("culture_parameter", Item::CultureParameter);
+            vd.field_item("not_culture_parameter", Item::CultureParameter);
+            vd.field_value("rite_parameter");
+            vd.field_value("not_rite_parameter");
+            vd.field_value("government_flag");
+            vd.field_value("situation_parameter");
+            vd.field_item("dynasty_perk", Item::DynastyPerk);
+            vd.field_integer("province_size");
+            vd.field_item("terrain", Item::Terrain);
+            vd.field_bool("is_coastal");
+            vd.field_bool("is_riverside");
+            vd.field_bool("skip_internal_fulfillment");
+            vd.field_item("potential_trade_good", Item::TradeGoodType);
+            vd.field_validated_block("modifiers", |block, data| {
+                validate_modifiers(&mut Validator::new(block, data), is_duchy_capital);
+            });
+        });
         // TODO: fallback requires an `is_enabled` trigger to be configured as well
         vd.field_validated_block("fallback", |block, data| {
             let mut vd = Validator::new(block, data);
@@ -261,6 +291,22 @@ fn validate_asset(block: &Block, data: &Everything) {
 }
 
 fn validate_modifiers(vd: &mut Validator, is_duchy_capital: bool) {
+    vd.multi_field_validated_block("market_modifier", |block, data| {
+        validate_modifs(block, data, ModifKinds::TradeMarket, Validator::new(block, data));
+    });
+    for field in [
+        "market_culture_modifier",
+        "market_rite_modifier",
+        "market_situation_modifier",
+        "market_government_modifier",
+    ] {
+        vd.multi_field_validated_block(field, |block, data| {
+            let mut vd = Validator::new(block, data);
+            vd.field_value("parameter");
+            vd.field_value("not_parameter");
+            validate_modifs(block, data, ModifKinds::TradeMarket, vd);
+        });
+    }
     vd.multi_field_validated_block("character_modifier", |block, data| {
         let vd = Validator::new(block, data);
         validate_modifs(block, data, ModifKinds::Character, vd);
@@ -411,10 +457,23 @@ fn validate_modifiers(vd: &mut Validator, is_duchy_capital: bool) {
 
     vd.multi_field_validated_block("province_government_modifier", |block, data| {
         let mut vd = Validator::new(block, data);
-        vd.req_field("parameter");
+        vd.req_field_one_of(&["parameter", "not_parameter"]);
         vd.field_item("parameter", Item::GovernmentFlag);
+        vd.field_item("not_parameter", Item::GovernmentFlag);
         validate_modifs(block, data, ModifKinds::Province, vd);
     });
+    for (field, kinds) in [
+        ("province_potential_trade_good_modifier", ModifKinds::Province),
+        // Vanilla villages use province-only production modifiers here.
+        ("county_potential_trade_good_modifier", ModifKinds::County.union(ModifKinds::Province)),
+    ] {
+        vd.multi_field_validated_block(field, |block, data| {
+            let mut vd = Validator::new(block, data);
+            vd.req_field("trade_good");
+            vd.field_item("trade_good", Item::TradeGoodType);
+            validate_modifs(block, data, kinds, vd);
+        });
+    }
 
     vd.multi_field_validated_block("character_government_modifier", |block, data| {
         let mut vd = Validator::new(block, data);

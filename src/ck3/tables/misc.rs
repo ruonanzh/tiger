@@ -622,6 +622,14 @@ pub const OUTBREAK_INTENSITIES: &[&str] = &["minor", "major", "apocalyptic"];
 
 // LAST UPDATED CK3 VERSION 1.20.1
 pub const COMMON_DIRS: &[&str] = &[
+    "common/districts",
+    "common/roads/road_modifiers",
+    "common/roads/road_types",
+    "common/trade/county_potential_trade_goods",
+    "common/trade/trade_good_categories",
+    "common/trade/trade_good_types",
+    "common/trade/trade_market_toll_levels",
+    "common/trade_tasks",
     "common/accolade_icons",
     "common/accolade_names",
     "common/accolade_types",

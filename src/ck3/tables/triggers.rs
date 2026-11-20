@@ -14,6 +14,16 @@ use crate::trigger::Trigger;
 
 use Trigger::*;
 
+const TRADE_GOOD_COMPARISON: Trigger =
+    Block(&[("target", Scope(Scopes::TradeGoodType)), ("+value", CompareValue)]);
+
+const VARIABLE_MAP_SIZE: Trigger =
+    Block(&[("name", Identifier("variable map name")), ("+value", CompareValue)]);
+const VARIABLE_MAP_CONTAINS: Trigger = Block(&[
+    ("name", Identifier("variable map name")),
+    ("target", ScopeOkThis(Scopes::all_but_none())),
+]);
+
 /// LAST UPDATED CK3 VERSION 1.20.1
 pub fn scope_trigger(name: &Token, data: &Everything) -> Option<(Scopes, Trigger)> {
     let name_lc = name.as_str().to_ascii_lowercase();
@@ -200,7 +210,7 @@ const TRIGGER: &[(Scopes, &str, Trigger)] = &[
     (Scopes::Character, "birth_date", CompareValue),
     (Scopes::LandedTitle.union(Scopes::Province), "building_levies", CompareValue),
     (Scopes::LandedTitle.union(Scopes::Province), "building_max_garrison", CompareValue),
-    (Scopes::Province, "building_slots", CompareValue),
+    (Scopes::Province.union(Scopes::District), "building_slots", CompareValue),
     (Scopes::None, "calc_true_if", Control),
     (Scopes::Character, "can_accept_task_contract", Scope(Scopes::TaskContract)),
     // TODO: the can_add_hook documentation says it can also take days/months/year but there are no examples in vanilla and it's not clear what it would mean.
@@ -389,7 +399,7 @@ const TRIGGER: &[(Scopes, &str, Trigger)] = &[
     ),
     (Scopes::LandedTitle, "county_holder_opinion", CompareValue),
     (Scopes::LandedTitle, "county_fertility", CompareValue),
-    (Scopes::LandedTitle, "county_opinion", CompareValue),
+    (Scopes::LandedTitle, "county_opinion", Removed("1.21", "use `popular_opinion`")),
     (
         Scopes::LandedTitle,
         "county_opinion_target",
@@ -479,10 +489,36 @@ const TRIGGER: &[(Scopes, &str, Trigger)] = &[
     (Scopes::None, "debug_only", Boolean),
     (Scopes::War, "defender_war_score", CompareValue),
     (Scopes::TravelPlan, "departure_date", CompareValue),
-    (Scopes::LandedTitle, "development_level", CompareValue),
-    (Scopes::LandedTitle, "development_rate", CompareValue),
-    (Scopes::LandedTitle, "development_rate_modifier", CompareValue),
-    (Scopes::LandedTitle, "development_towards_level_increase", CompareValue),
+    (Scopes::LandedTitle, "development_level", Removed("1.21", "use `prosperity_level`")),
+    (Scopes::LandedTitle, "development_rate", Removed("1.21", "use `prosperity_rate`")),
+    (
+        Scopes::LandedTitle,
+        "development_rate_modifier",
+        Removed("1.21", "use `prosperity_rate_modifier`"),
+    ),
+    (
+        Scopes::LandedTitle,
+        "development_towards_level_increase",
+        Removed("1.21", "use `prosperity_towards_level_increase`"),
+    ),
+    (Scopes::LandedTitle, "prosperity_level", CompareValue),
+    (Scopes::LandedTitle, "prosperity_rate", CompareValue),
+    (Scopes::LandedTitle, "prosperity_rate_modifier", CompareValue),
+    (Scopes::LandedTitle, "prosperity_towards_level_increase", CompareValue),
+    (Scopes::LandedTitle, "popular_opinion", CompareValue),
+    (Scopes::LandedTitle, "base_popular_opinion", CompareValue),
+    (Scopes::None, "has_variable_map", Identifier("variable map name")),
+    (Scopes::None, "has_local_variable_map", Identifier("variable map name")),
+    (Scopes::None, "has_global_variable_map", Identifier("variable map name")),
+    (Scopes::None, "variable_map_size", VARIABLE_MAP_SIZE),
+    (Scopes::None, "local_variable_map_size", VARIABLE_MAP_SIZE),
+    (Scopes::None, "global_variable_map_size", VARIABLE_MAP_SIZE),
+    (Scopes::None, "is_key_in_variable_map", VARIABLE_MAP_CONTAINS),
+    (Scopes::None, "is_key_in_local_variable_map", VARIABLE_MAP_CONTAINS),
+    (Scopes::None, "is_key_in_global_variable_map", VARIABLE_MAP_CONTAINS),
+    (Scopes::None, "is_value_in_variable_map", VARIABLE_MAP_CONTAINS),
+    (Scopes::None, "is_value_in_local_variable_map", VARIABLE_MAP_CONTAINS),
+    (Scopes::None, "is_value_in_global_variable_map", VARIABLE_MAP_CONTAINS),
     (Scopes::Character, "diarch_aptitude", CompareValue),
     (Scopes::Character, "diarch_loyalty", CompareValue),
     (Scopes::Character, "diarchy_swing", CompareValue),
@@ -585,7 +621,7 @@ const TRIGGER: &[(Scopes, &str, Trigger)] = &[
     (Scopes::TravelPlan, "final_destination_progress", CompareValue),
     (Scopes::Character, "focus_progress", CompareValue),
     (Scopes::Province, "fort_level", CompareValue),
-    (Scopes::Province, "free_building_slots", CompareValue),
+    (Scopes::Province.union(Scopes::District), "free_building_slots", CompareValue),
     (Scopes::Domicile, "free_external_domicile_building_slots", CompareValue),
     (Scopes::Character, "free_personal_tenet_slots", CompareValue),
     (Scopes::Culture, "free_tradition_slot", CompareValue),
@@ -714,9 +750,9 @@ const TRIGGER: &[(Scopes, &str, Trigger)] = &[
     (Scopes::Character, "has_bad_nickname", Boolean),
     (Scopes::Character, "has_banish_reason", Scope(Scopes::Character)),
     (Scopes::DynastyHouse, "has_base_name", Item(Item::Localization)),
-    (Scopes::Province, "has_building", Item(Item::Building)),
+    (Scopes::Province.union(Scopes::District), "has_building", Item(Item::Building)),
     (Scopes::Culture, "has_building_gfx", Item(Item::BuildingGfx)),
-    (Scopes::Province, "has_building_or_higher", Item(Item::Building)),
+    (Scopes::Province.union(Scopes::District), "has_building_or_higher", Item(Item::Building)),
     (
         Scopes::Province,
         "has_building_with_flag",
@@ -883,7 +919,26 @@ const TRIGGER: &[(Scopes, &str, Trigger)] = &[
     ),
     (Scopes::Character, "has_focus", Item(Item::Focus)),
     (Scopes::GreatHolyWar, "has_forced_defender", Scope(Scopes::Character)),
-    (Scopes::Province, "has_free_building_slot", Boolean),
+    (Scopes::District, "has_free_building_slot", Boolean),
+    (Scopes::Province, "has_free_district_slot", Boolean),
+    (Scopes::LandedTitle, "has_potential_for_trade_good", Scope(Scopes::TradeGoodType)),
+    (Scopes::Road, "road_tier", CompareValue),
+    (Scopes::TradeMarket, "trade_market_need_of_trade_good_type", TRADE_GOOD_COMPARISON),
+    (Scopes::TradeMarket, "trade_market_surplus_of_trade_good_type", TRADE_GOOD_COMPARISON),
+    (Scopes::TradeMarket, "trade_market_production_of_trade_good_type", TRADE_GOOD_COMPARISON),
+    (Scopes::Province, "has_special_district", Boolean),
+    (Scopes::Province, "has_special_district_slot", Boolean),
+    (Scopes::Province, "has_great_district", Boolean),
+    (Scopes::Province, "has_great_district_slot", Boolean),
+    (Scopes::Province, "province_size", CompareValue),
+    (Scopes::Province, "province_size_level", CompareValue),
+    (Scopes::Province, "province_size_baseline", CompareValue),
+    (Scopes::Province, "monthly_province_size_change", CompareValue),
+    (
+        Scopes::Province,
+        "production_of_trade_good_type",
+        Block(&[("target", Scope(Scopes::TradeGoodType)), ("+value", CompareValue)]),
+    ),
     (Scopes::Character, "has_free_council_slot", Boolean),
     (Scopes::Character, "has_fulfillment_parameter", Item(Item::FulfillmentParameter)),
     (Scopes::None, "has_game_rule", Item(Item::GameRuleSetting)),
@@ -1851,7 +1906,8 @@ const TRIGGER: &[(Scopes, &str, Trigger)] = &[
     (Scopes::LandedTitle, "monthly_county_control_decline_factor", CompareValue),
     (Scopes::LandedTitle, "monthly_county_control_growth", CompareValue),
     (Scopes::LandedTitle, "monthly_county_control_growth_factor", CompareValue),
-    (Scopes::Province, "monthly_income", CompareValueWarnEq),
+    (Scopes::Province, "monthly_income", Removed("1.21", "use `total_monthly_tax_income`")),
+    (Scopes::Province, "total_monthly_tax_income", CompareValue),
     (Scopes::Character, "months_as_ruler", CompareValueWarnEq),
     (Scopes::None, "months_from_game_start", CompareValue),
     (Scopes::Faction, "months_until_max_discontent", CompareValueWarnEq),

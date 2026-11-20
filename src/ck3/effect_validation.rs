@@ -28,6 +28,39 @@ use crate::validate::{
 };
 use crate::validator::{Validator, ValueValidator};
 
+pub fn validate_add_to_variable_map(
+    _key: &Token,
+    _block: &Block,
+    _data: &Everything,
+    sc: &mut ScopeContext,
+    mut vd: Validator,
+    _tooltipped: Tooltipped,
+) {
+    validate_variable_map_key(&mut vd, sc);
+    vd.req_field("value");
+    vd.field_target_ok_this("value", sc, Scopes::all_but_none());
+    validate_optional_duration(&mut vd, sc);
+}
+
+pub fn validate_remove_from_variable_map(
+    _key: &Token,
+    _block: &Block,
+    _data: &Everything,
+    sc: &mut ScopeContext,
+    mut vd: Validator,
+    _tooltipped: Tooltipped,
+) {
+    validate_variable_map_key(&mut vd, sc);
+}
+
+fn validate_variable_map_key(vd: &mut Validator, sc: &mut ScopeContext) {
+    vd.set_case_sensitive(false);
+    vd.req_field("name");
+    vd.req_field("key");
+    vd.field_identifier("name", "variable map name");
+    vd.field_target_ok_this("key", sc, Scopes::all_but_none());
+}
+
 pub fn validate_add_activity_log_entry(
     key: &Token,
     block: &Block,

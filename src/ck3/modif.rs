@@ -18,6 +18,9 @@ bitflags! {
         const Culture    = 1<<7;
         const Scheme     = 1<<8;
         const TravelPlan = 1<<9;
+        const Road = 1<<10;
+        const TradeRoute = 1<<11;
+        const TradeMarket = 1<<12;
     }
 }
 
@@ -54,6 +57,15 @@ impl Display for ModifKinds {
         }
         if self.contains(ModifKinds::TravelPlan) {
             vec.push("travel plan");
+        }
+        if self.contains(ModifKinds::Road) {
+            vec.push("road");
+        }
+        if self.contains(ModifKinds::TradeRoute) {
+            vec.push("trade route");
+        }
+        if self.contains(ModifKinds::TradeMarket) {
+            vec.push("trade market");
         }
         write!(f, "{}", vec.join(", "))
     }

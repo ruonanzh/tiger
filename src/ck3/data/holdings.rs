@@ -13,6 +13,14 @@ inventory::submit! {
     ItemLoader::Normal(GameFlags::Ck3, Item::HoldingType, HoldingType::add)
 }
 
+inventory::submit! {
+    ItemLoader::Normal(GameFlags::Ck3, Item::DistrictType, add_district_type)
+}
+
+fn add_district_type(db: &mut Db, key: Token, _block: Block) {
+    db.add_flag(Item::DistrictType, key);
+}
+
 impl HoldingType {
     pub fn add(db: &mut Db, key: Token, block: Block) {
         db.add(Item::HoldingType, key, block, Box::new(Self {}));
@@ -61,9 +69,11 @@ impl DbKind for HoldingType {
 
         let mut vd = Validator::new(block, data);
         vd.replaced_field("flag", "`parameters` block");
-        vd.req_field("primary_building");
+        vd.req_field_one_of(&["primary_building", "primary_district"]);
         vd.field_item("primary_building", Item::Building);
         vd.field_list_items("buildings", Item::Building);
+        vd.field_item("primary_district", Item::DistrictType);
+        vd.field_list_items("districts", Item::DistrictType);
         vd.field_bool("can_be_inherited");
         vd.field_bool("counts_toward_domain_limit_if_disabled");
         vd.field_list_items("required_heir_government_types", Item::GovernmentType);

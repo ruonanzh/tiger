@@ -131,6 +131,17 @@ impl ProvinceHistory {
         // TODO: check if province is duchy capital
         // TODO: check if building is duchy capital building
         vd.field_item("duchy_capital_building", Item::Building);
+        vd.field_integer("province_size");
+        vd.field_validated_block("districts", |block, data| {
+            let mut vd = Validator::new(block, data);
+            vd.multi_field_validated_block("district", |block, data| {
+                let mut vd = Validator::new(block, data);
+                vd.req_field("type");
+                vd.field_item("type", Item::DistrictType);
+                vd.field_integer("level");
+                vd.field_list_items("buildings", Item::Building);
+            });
+        });
 
         vd.field_effect_rooted("effect", Tooltipped::No, Scopes::Province);
     }

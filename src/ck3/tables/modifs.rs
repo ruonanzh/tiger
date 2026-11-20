@@ -29,6 +29,10 @@ pub fn lookup_modif(name: &Token, data: &Everything, warn: Option<Severity>) -> 
         return Some(ModifKinds::all());
     }
 
+    if let Some(modifier) = lookup_trade_modifier(name, &name_lc, data, warn) {
+        return Some(modifier);
+    }
+
     // Look up generated modifs, in a careful order because of possibly overlapping suffixes.
 
     // Vassal stance opinions
@@ -406,6 +410,55 @@ pub fn lookup_modif(name: &Token, data: &Everything, warn: Option<Severity>) -> 
     None
 }
 
+fn lookup_trade_modifier(
+    name: &Token,
+    name_lc: &Lowercase,
+    data: &Everything,
+    severity: Option<Severity>,
+) -> Option<ModifKinds> {
+    let character = ModifKinds::Character;
+    let province = ModifKinds::Province;
+    let land = character.union(province).union(ModifKinds::County);
+    let price = land.union(ModifKinds::TradeRoute).union(ModifKinds::TradeMarket);
+
+    let (item, suffixes) = if name_lc.as_str().starts_with("trade_category_") {
+        (
+            Item::TradeGoodCategory,
+            &[
+                ("_buy_price_add", price),
+                ("_buy_price_mult", price),
+                ("_sell_price_add", price),
+                ("_sell_price_mult", price),
+                ("_production_mult", land),
+                ("_xp_gain_add", character.union(ModifKinds::TradeRoute)),
+                ("_xp_gain_mult", character.union(ModifKinds::TradeRoute)),
+                ("_xp_decline_add", character),
+                ("_xp_decline_mult", character),
+            ][..],
+        )
+    } else if name_lc.as_str().starts_with("trade_good_") {
+        (
+            Item::TradeGoodType,
+            &[
+                ("_buy_price_add", price),
+                ("_buy_price_mult", price),
+                ("_sell_price_add", price),
+                ("_sell_price_mult", price),
+                ("_production_mult", land),
+                ("_production_add", province),
+                ("_production_flat", province),
+            ][..],
+        )
+    } else {
+        return None;
+    };
+    suffixes.iter().copied().find_map(|(suffix, kinds)| {
+        name_lc
+            .strip_suffix_unchecked(suffix)
+            .and_then(|key| modif_check(name, &key, item, kinds, data, severity))
+    })
+}
+
 #[allow(clippy::unnecessary_wraps)]
 fn modif_check(
     name: &Token,
@@ -452,6 +505,241 @@ static MODIF_MAP: LazyLock<TigerHashMap<Lowercase<'static>, ModifKinds>> = LazyL
 /// See `modifiers.log` from the game data dumps.
 /// A `modif` is my name for the things that modifiers modify.
 const MODIF_TABLE: &[(&str, ModifKinds)] = &[
+    // Florin: fixed modifiers from the game's script_docs export.
+    ("county_movement_speed", ModifKinds::County),
+    ("max_trade_goods_on_route", ModifKinds::Character.union(ModifKinds::TradeRoute)),
+    ("max_trade_markets_on_route", ModifKinds::Character.union(ModifKinds::TradeRoute)),
+    ("monthly_income_from_trade_mult", ModifKinds::Character),
+    ("province_movement_speed", ModifKinds::Province),
+    (
+        "province_size_baseline_add",
+        ModifKinds::Character.union(ModifKinds::Province).union(ModifKinds::County),
+    ),
+    ("road_construction_speed", ModifKinds::Road),
+    (
+        "trade_capacity_add",
+        ModifKinds::Character
+            .union(ModifKinds::Province)
+            .union(ModifKinds::County)
+            .union(ModifKinds::TradeRoute)
+            .union(ModifKinds::TradeMarket),
+    ),
+    (
+        "trade_capacity_mult",
+        ModifKinds::Character
+            .union(ModifKinds::Province)
+            .union(ModifKinds::County)
+            .union(ModifKinds::TradeRoute)
+            .union(ModifKinds::TradeMarket),
+    ),
+    (
+        "trade_competitiveness_add",
+        ModifKinds::Character
+            .union(ModifKinds::Province)
+            .union(ModifKinds::County)
+            .union(ModifKinds::TradeRoute)
+            .union(ModifKinds::TradeMarket),
+    ),
+    (
+        "trade_competitiveness_mult",
+        ModifKinds::Character
+            .union(ModifKinds::Province)
+            .union(ModifKinds::County)
+            .union(ModifKinds::TradeRoute)
+            .union(ModifKinds::TradeMarket),
+    ),
+    (
+        "trade_competitiveness_per_knight_add",
+        ModifKinds::Character
+            .union(ModifKinds::Province)
+            .union(ModifKinds::County)
+            .union(ModifKinds::TradeRoute)
+            .union(ModifKinds::TradeMarket),
+    ),
+    (
+        "trade_competitiveness_per_knight_mult",
+        ModifKinds::Character
+            .union(ModifKinds::Province)
+            .union(ModifKinds::County)
+            .union(ModifKinds::TradeRoute)
+            .union(ModifKinds::TradeMarket),
+    ),
+    ("trade_expertise_decline_add", ModifKinds::Character),
+    ("trade_expertise_decline_mult", ModifKinds::Character),
+    ("trade_expertise_growth_add", ModifKinds::Character.union(ModifKinds::TradeRoute)),
+    ("trade_expertise_growth_mult", ModifKinds::Character.union(ModifKinds::TradeRoute)),
+    ("trade_post_limit_add", ModifKinds::Character),
+    ("trade_post_limit_mult", ModifKinds::Character),
+    ("trade_route_length_add", ModifKinds::Character.union(ModifKinds::TradeRoute)),
+    ("trade_route_length_mult", ModifKinds::Character.union(ModifKinds::TradeRoute)),
+    ("trade_scheme_phase_duration_add", ModifKinds::Character),
+    (
+        "agricultural_tax_mult",
+        ModifKinds::Character.union(ModifKinds::Province).union(ModifKinds::County),
+    ),
+    ("all_tax_mult", ModifKinds::Character.union(ModifKinds::Province).union(ModifKinds::County)),
+    (
+        "artisan_tax_mult",
+        ModifKinds::Character.union(ModifKinds::Province).union(ModifKinds::County),
+    ),
+    ("character_capital_county_monthly_control_change_add", ModifKinds::Character),
+    ("character_capital_county_monthly_control_change_at_war_add", ModifKinds::Character),
+    ("character_capital_county_monthly_control_change_at_war_mult", ModifKinds::Character),
+    ("character_capital_county_monthly_control_change_mult", ModifKinds::Character),
+    (
+        "character_capital_county_monthly_control_change_when_above_baseline_add",
+        ModifKinds::Character,
+    ),
+    (
+        "character_capital_county_monthly_control_change_when_above_baseline_mult",
+        ModifKinds::Character,
+    ),
+    (
+        "character_capital_county_monthly_control_change_when_below_baseline_add",
+        ModifKinds::Character,
+    ),
+    (
+        "character_capital_county_monthly_control_change_when_below_baseline_mult",
+        ModifKinds::Character,
+    ),
+    ("character_capital_county_monthly_prosperity_decline_add", ModifKinds::Character),
+    ("character_capital_county_monthly_prosperity_decline_factor", ModifKinds::Character),
+    ("character_capital_county_monthly_prosperity_growth_add", ModifKinds::Character),
+    ("character_capital_county_monthly_prosperity_growth_factor", ModifKinds::Character),
+    ("character_capital_different_faith_popular_opinion_mult", ModifKinds::Character),
+    ("character_capital_monthly_popular_opinion_change", ModifKinds::Character),
+    ("character_capital_monthly_popular_opinion_change_factor", ModifKinds::Character),
+    ("character_capital_popular_opinion_add", ModifKinds::Character),
+    ("civic_tax_mult", ModifKinds::Character.union(ModifKinds::Province).union(ModifKinds::County)),
+    (
+        "commerce_tax_mult",
+        ModifKinds::Character.union(ModifKinds::Province).union(ModifKinds::County),
+    ),
+    (
+        "control_baseline_add",
+        ModifKinds::Character.union(ModifKinds::Province).union(ModifKinds::County),
+    ),
+    ("control_baseline_add_even_if_baron", ModifKinds::Character),
+    ("different_faith_popular_opinion_mult", ModifKinds::Character.union(ModifKinds::County)),
+    ("different_faith_popular_opinion_mult_even_if_baron", ModifKinds::Character),
+    (
+        "generic_tax_mult",
+        ModifKinds::Character.union(ModifKinds::Province).union(ModifKinds::County),
+    ),
+    ("inverted_prosperity_growth_factor_per_province_size_level", ModifKinds::Province),
+    ("inverted_prosperity_per_province_size_level", ModifKinds::Province),
+    (
+        "maritime_tax_mult",
+        ModifKinds::Character.union(ModifKinds::Province).union(ModifKinds::County),
+    ),
+    (
+        "mining_tax_mult",
+        ModifKinds::Character.union(ModifKinds::Province).union(ModifKinds::County),
+    ),
+    ("monthly_agricultural_income", ModifKinds::Character),
+    ("monthly_agricultural_tax", ModifKinds::Province),
+    ("monthly_artisan_income", ModifKinds::Character),
+    ("monthly_artisan_tax", ModifKinds::Province),
+    ("monthly_civic_income", ModifKinds::Character),
+    ("monthly_civic_tax", ModifKinds::Province),
+    ("monthly_commerce_income", ModifKinds::Character),
+    ("monthly_commerce_tax", ModifKinds::Province),
+    (
+        "monthly_control_change",
+        ModifKinds::Character.union(ModifKinds::Province).union(ModifKinds::County),
+    ),
+    (
+        "monthly_control_change_at_war_add",
+        ModifKinds::Character.union(ModifKinds::Province).union(ModifKinds::County),
+    ),
+    (
+        "monthly_control_change_at_war_mult",
+        ModifKinds::Character.union(ModifKinds::Province).union(ModifKinds::County),
+    ),
+    (
+        "monthly_control_change_mult",
+        ModifKinds::Character.union(ModifKinds::Province).union(ModifKinds::County),
+    ),
+    ("monthly_control_change_per_province_size_level", ModifKinds::Province),
+    ("monthly_control_change_per_province_size_level_under_max", ModifKinds::Province),
+    (
+        "monthly_control_change_when_above_baseline_add",
+        ModifKinds::Character.union(ModifKinds::Province).union(ModifKinds::County),
+    ),
+    (
+        "monthly_control_change_when_above_baseline_mult",
+        ModifKinds::Character.union(ModifKinds::Province).union(ModifKinds::County),
+    ),
+    (
+        "monthly_control_change_when_below_baseline_add",
+        ModifKinds::Character.union(ModifKinds::Province).union(ModifKinds::County),
+    ),
+    (
+        "monthly_control_change_when_below_baseline_mult",
+        ModifKinds::Character.union(ModifKinds::Province).union(ModifKinds::County),
+    ),
+    ("monthly_generic_tax", ModifKinds::Province),
+    ("monthly_maritime_income", ModifKinds::Character),
+    ("monthly_maritime_tax", ModifKinds::Province),
+    ("monthly_mining_income", ModifKinds::Character),
+    ("monthly_mining_tax", ModifKinds::Province),
+    (
+        "monthly_popular_opinion_change",
+        ModifKinds::Character.union(ModifKinds::Province).union(ModifKinds::County),
+    ),
+    (
+        "monthly_popular_opinion_change_factor",
+        ModifKinds::Character.union(ModifKinds::Province).union(ModifKinds::County),
+    ),
+    ("monthly_religious_income", ModifKinds::Character),
+    ("monthly_religious_tax", ModifKinds::Province),
+    ("monthly_tribal_income", ModifKinds::Character),
+    ("monthly_tribal_tax", ModifKinds::Province),
+    ("monthly_urban_income", ModifKinds::Character),
+    ("monthly_urban_tax", ModifKinds::Province),
+    ("monthly_woodland_income", ModifKinds::Character),
+    ("monthly_woodland_tax", ModifKinds::Province),
+    (
+        "popular_opinion_add",
+        ModifKinds::Character.union(ModifKinds::Province).union(ModifKinds::County),
+    ),
+    ("popular_opinion_add_even_if_baron", ModifKinds::Character),
+    (
+        "prosperity_decline",
+        ModifKinds::Character.union(ModifKinds::Province).union(ModifKinds::County),
+    ),
+    (
+        "prosperity_decline_factor",
+        ModifKinds::Character.union(ModifKinds::Province).union(ModifKinds::County),
+    ),
+    (
+        "prosperity_growth",
+        ModifKinds::Character.union(ModifKinds::Province).union(ModifKinds::County),
+    ),
+    (
+        "prosperity_growth_factor",
+        ModifKinds::Character.union(ModifKinds::Province).union(ModifKinds::County),
+    ),
+    ("prosperity_growth_factor_per_province_size_level", ModifKinds::Province),
+    ("prosperity_per_province_size_level", ModifKinds::Province),
+    (
+        "religious_tax_mult",
+        ModifKinds::Character.union(ModifKinds::Province).union(ModifKinds::County),
+    ),
+    (
+        "same_faith_different_rite_popular_opinion_add",
+        ModifKinds::Character.union(ModifKinds::County),
+    ),
+    ("same_rite_popular_opinion_add", ModifKinds::Character.union(ModifKinds::County)),
+    (
+        "tribal_tax_mult",
+        ModifKinds::Character.union(ModifKinds::Province).union(ModifKinds::County),
+    ),
+    ("urban_tax_mult", ModifKinds::Character.union(ModifKinds::Province).union(ModifKinds::County)),
+    (
+        "woodland_tax_mult",
+        ModifKinds::Character.union(ModifKinds::Province).union(ModifKinds::County),
+    ),
     ("accolade_glory_gain_mult", ModifKinds::Character),
     ("accolades", ModifKinds::Character),
     (
@@ -921,7 +1209,7 @@ const MODIF_TABLE: &[(&str, ModifKinds)] = &[
     ("monthly_dread", ModifKinds::Character),
     ("monthly_dynasty_prestige", ModifKinds::Character),
     ("monthly_dynasty_prestige_mult", ModifKinds::Character),
-    ("monthly_income", ModifKinds::Character.union(ModifKinds::Province)),
+    ("monthly_income", ModifKinds::Character),
     ("monthly_income_from_herd_mult", ModifKinds::Character),
     ("monthly_income_mult", ModifKinds::Character),
     ("monthly_income_per_piety_level", ModifKinds::Province),

@@ -542,6 +542,13 @@ pub fn validate_inside_iterator(
         if let Some(token) = vd.field_value("variable") {
             sc.replace_variable_list_entry(token);
         }
+    } else if Game::is_ck3()
+        && (name == "key_in_variable_map"
+            || name == "key_in_local_variable_map"
+            || name == "key_in_global_variable_map")
+    {
+        vd.req_field("variable");
+        vd.field_identifier("variable", "variable map name");
     } else if name == "in_local_list" {
         vd.req_field("variable");
         vd.ban_field("list", || format!("{listtype}_in_list"));

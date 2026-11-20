@@ -147,6 +147,15 @@ bitflags! {
         #[cfg(feature = "ck3")] const Rite = 1<<77;
         #[cfg(feature = "ck3")] const RiteType = 1<<78;
         #[cfg(feature = "ck3")] const Tenet = 1<<79;
+        // CK3 1.21
+        #[cfg(feature = "ck3")] const District = 1<<80;
+        #[cfg(feature = "ck3")] const DistrictType = 1<<81;
+        #[cfg(feature = "ck3")] const Road = 1<<82;
+        #[cfg(feature = "ck3")] const TradeGoodType = 1<<83;
+        #[cfg(feature = "ck3")] const TradeGoodCategory = 1<<84;
+        #[cfg(feature = "ck3")] const TradeMarket = 1<<85;
+        #[cfg(feature = "ck3")] const TradeRoute = 1<<86;
+        #[cfg(feature = "ck3")] const TollLevel = 1<<87;
 
         #[cfg(feature = "vic3")] const Battle = 1<<16;
         #[cfg(feature = "vic3")] const BattleSide = 1<<17;

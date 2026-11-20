@@ -38,3 +38,4 @@ herrmod2
 htest.sh
 htestmod.sh
 
+/scripts/generated-*.rs.txt
