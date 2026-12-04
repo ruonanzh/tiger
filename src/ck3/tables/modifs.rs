@@ -915,6 +915,22 @@ const MODIF_TABLE: &[(&str, ModifKinds)] = &[
         "monthly_popular_opinion_change_factor",
         ModifKinds::Character.union(ModifKinds::Province).union(ModifKinds::County),
     ),
+    (
+        "monthly_popular_opinion_change_when_above_baseline_add",
+        ModifKinds::Character.union(ModifKinds::Province).union(ModifKinds::County),
+    ),
+    (
+        "monthly_popular_opinion_change_when_above_baseline_mult",
+        ModifKinds::Character.union(ModifKinds::Province).union(ModifKinds::County),
+    ),
+    (
+        "monthly_popular_opinion_change_when_below_baseline_add",
+        ModifKinds::Character.union(ModifKinds::Province).union(ModifKinds::County),
+    ),
+    (
+        "monthly_popular_opinion_change_when_below_baseline_mult",
+        ModifKinds::Character.union(ModifKinds::Province).union(ModifKinds::County),
+    ),
     ("monthly_religious_income", ModifKinds::Character),
     ("monthly_religious_tax", ModifKinds::Province),
     ("monthly_tribal_income", ModifKinds::Character),
@@ -1151,6 +1167,7 @@ const MODIF_TABLE: &[(&str, ModifKinds)] = &[
     ("domain_tax_same_faith_mult", ModifKinds::Character),
     ("domain_tax_same_faith_mult_even_if_baron", ModifKinds::Character),
     ("domicile_build_gold_cost", ModifKinds::Character),
+    ("domicile_internal_build_gold_cost_mult", ModifKinds::Character),
     ("domicile_build_speed", ModifKinds::Character),
     ("domicile_external_slots_capacity_add", ModifKinds::Character),
     ("domicile_monthly_gold_add", ModifKinds::Character),

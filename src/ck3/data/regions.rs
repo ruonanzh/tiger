@@ -64,6 +64,8 @@ impl DbKind for Region {
 
         vd.field_bool("generate_modifiers");
         vd.field_bool("generate_prosperity_modifiers");
+        vd.field_item("province_modifier", Item::Modifier);
+        vd.field_item("county_modifier", Item::Modifier);
         vd.field_bool("graphical");
         vd.field_validated_block("color", validate_color);
         vd.advice_field("should_remember_counties_order", "removed in 1.20");

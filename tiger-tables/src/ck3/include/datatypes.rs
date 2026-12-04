@@ -1342,4 +1342,12 @@ pub enum Ck3Datatype {
     WarResultsWindow,
     WarSide,
     WatchWindow,
+    // Added in CK3 1.21.1.
+    AIConstructionScore,
+    RoadTier,
+    TradeMarketCompetition,
+    TradeMarketCompetitor,
+    TradeNeedEffectChange,
+    TradeNeedEffectHolding,
+    TradeRouteProfitMonth,
 }

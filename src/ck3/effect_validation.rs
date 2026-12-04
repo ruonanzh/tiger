@@ -2818,6 +2818,7 @@ pub fn validate_add_saint(
     vd.req_field("character");
     vd.field_target("character", sc, Scopes::Character);
     vd.field_target("burial_province", sc, Scopes::Province);
+    vd.field_script_value("charges", sc);
     vd.advice_field("target", "docs say `target` but it's `character`");
 }
 
