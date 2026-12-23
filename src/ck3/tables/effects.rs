@@ -1329,6 +1329,7 @@ const SCOPE_EFFECT: &[(Scopes, &str, Effect)] = &[
     (Scopes::LandedTitle, "set_title_color", Color),
     (Scopes::LandedTitle, "set_title_name", Vv(validate_set_title_name)),
     (Scopes::LandedTitle, "set_title_name_dynamic", Vv(validate_set_title_name)),
+    (Scopes::LandedTitle, "set_title_name_custom_text", Item(Item::Localization)),
     (Scopes::LandedTitle, "set_title_prefix", Item(Item::Localization)),
     (Scopes::Character, "set_to_lowborn", Yes),
     (Scopes::Character, "set_trait_rank", Vb(validate_change_trait_rank)),

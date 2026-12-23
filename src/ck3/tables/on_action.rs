@@ -39,6 +39,9 @@ pub const ON_ACTION_SCOPES: &str = "
 	on_trade_monopoly_invalidated = {
 		root = trade_monopoly
 	}
+	on_trade_monopoly_reactivated = {
+		root = trade_monopoly
+	}
 	on_assembly_vote_started = {
 		root = character
 		proposer = character

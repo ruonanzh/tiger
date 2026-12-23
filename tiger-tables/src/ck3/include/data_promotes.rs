@@ -2855,4 +2855,8 @@
     ("GetBuildingNeedsBreakdownForCategory", Ck3(TradeMarketWindow), Args::Args(&[DType(Unknown)]), Ck3(ValueBreakdown)),
     ("GetTollIncomeTooltip", Ck3(TradeMarketWindow), Args::Args(&[]), Ck3(ValueBreakdown)),
     ("GetTradeGoodToReplace", Ck3(TradeRoutePlanner), Args::Args(&[]), Ck3(TradeGoodType)),
+    ("GetSelectedTradeMonopoly", Ck3(CharacterInteractionConfirmationWindow), Args::Args(&[]), Ck3(TradeMonopoly)),
+    ("GetTopMarketNeed", Ck3(HoldingView), Args::Args(&[]), Ck3(TradeMarketRealmNeed)),
+    ("GetCommissionPenaltyPeriodEndDate", Ck3(TradeRoute), Args::Args(&[]), Date),
+    ("GetMarket", Ck3(TradeRouteEffects), Args::Args(&[]), Ck3(TradeMarket)),
 ]

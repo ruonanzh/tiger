@@ -988,4 +988,6 @@
     ("ShouldLimitAgeForDeadPortraits", Args::Args(&[]), bool),
     ("ShouldStylizeDeadPortrait", Args::Args(&[DType(Unknown)]), bool),
     ("ToggleLimitAgeForDeadPortraits", Args::Args(&[]), void),
+    ("CanPlayerPlanTradeRoutes", Args::Args(&[]), bool),
+    ("GetToggleCompanionAIModuleCommand", Args::Args(&[DType(Unknown)]), Ck3(Command)),
 ]
