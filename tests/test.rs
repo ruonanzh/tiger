@@ -425,6 +425,47 @@ fn test_house_aspiration_localization() {
 }
 
 #[test]
+fn test_reader_variable_diagnostics() {
+    let mut reports = check_mod_helper("mod4");
+    let file = "common/script_values/reader_errors.txt";
+    for key in ["missing_value", "missing_directive"] {
+        let msg = format!("reader variable {key} not defined");
+        assert!(take_report(&mut reports, file, &msg).is_some());
+    }
+    // A plain unknown target and the same target loaded from a defined variable.
+    for _ in 0..2 {
+        assert!(take_report(&mut reports, file, "unknown token `invalid_target`").is_some());
+    }
+    assert!(take_report_contains(&mut reports, file, "unknown token").is_none());
+    assert!(take_report_contains(&mut reports, file, "reader variable").is_none());
+}
+
+#[test]
+fn test_religion_datafunction_keys() {
+    let mut reports = check_mod_helper("mod4");
+    let file = "localization/english/religion_l_english.yml";
+    for key in [
+        "bad_rite",
+        "bad_type",
+        "bad_terminal",
+        "bad_faith",
+        "bad_family",
+        "bad_religion",
+        "bad_category",
+        "bad_group",
+        "bad_doctrine",
+        "bad_site",
+        "bad_tenet",
+        "bad_fulfillment",
+    ] {
+        let msg = format!("{key} not defined in ");
+        assert!(take_report_contains(&mut reports, file, &msg).is_some(), "{key}");
+    }
+    assert!(take_report_contains(&mut reports, file, "faith fixture_rite not defined").is_some());
+    assert!(take_report_contains(&mut reports, file, "not defined in").is_none());
+}
+
+#[test]
 fn test_activity_planner_localization() {
     let reports = check_mod_helper("mod4");
     let file = "common/activities/activity_types/planner.txt";

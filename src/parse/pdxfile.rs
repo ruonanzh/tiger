@@ -175,6 +175,14 @@ fn split_macros(token: &Token) -> Vec<MacroComponent> {
 
 type HasMacroParams = bool;
 
+fn unresolved_variable(mut token: Token) -> Token {
+    let name = token.as_str().strip_prefix('@').unwrap_or(token.as_str());
+    let msg = format!("reader variable {name} not defined");
+    err(ErrorKey::ReaderDirectives).msg(msg).loc(&token).push();
+    token.unresolved_reader_variable = Game::is_ck3();
+    token
+}
+
 fn define_var(memory: &mut CombinedMemory, token: &Token, cmp: Comparator, value: Token) {
     // A direct `@name = value` assignment gets the leading `@`,
     // while a `@:register_variable name = value` does not.

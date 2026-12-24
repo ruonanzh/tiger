@@ -179,9 +179,7 @@ Value: (Token, HasMacroParams) = {
             // TODO: use loc.link here and in @:load_variable?
             (Token::from_static_str(t.as_str(), token.loc), false)
         } else {
-            let msg = format!("reader variable {name} not defined");
-            err(ErrorKey::ReaderDirectives).msg(msg).loc(&token).push();
-            (token, false)
+            (crate::parse::pdxfile::unresolved_variable(token), false)
         }
     },
     <directive:"@:load_variable"> <name:token> => {
@@ -189,9 +187,7 @@ Value: (Token, HasMacroParams) = {
         if let Some(t) = memory.get_variable(name.as_str()) {
             (Token::from_static_str(t.as_str(), directive.get_loc()), false)
         } else {
-            let msg = format!("reader variable {name} not defined");
-            err(ErrorKey::ReaderDirectives).msg(msg).loc(&name).push();
-            (name, false)
+            (crate::parse::pdxfile::unresolved_variable(name), false)
         }
     },
     <token:Calculation> => (token, false),
@@ -211,9 +207,7 @@ Key: (Token, HasMacroParams) = {
         if let Some(t) = memory.get_variable(name.as_str()) {
             (Token::from_static_str(t.as_str(), directive.get_loc()), false)
         } else {
-            let msg = format!("reader variable {name} not defined");
-            err(ErrorKey::ReaderDirectives).msg(msg).loc(&name).push();
-            (name, false)
+            (crate::parse::pdxfile::unresolved_variable(name), false)
         }
     },
 }

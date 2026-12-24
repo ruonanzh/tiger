@@ -157,17 +157,19 @@ pub(crate) fn bump(s: &str) -> &'static str {
 pub struct Token {
     s: &'static str,
     pub loc: Loc,
+    /// The reader already diagnosed this reference. Its text is not a scope chain.
+    pub(crate) unresolved_reader_variable: bool,
 }
 
 impl Token {
     #[must_use]
     pub fn new(s: &str, loc: Loc) -> Self {
-        Token { s: bump(s), loc }
+        Self::from_static_str(bump(s), loc)
     }
 
     #[must_use]
     pub fn from_static_str(s: &'static str, loc: Loc) -> Self {
-        Token { s, loc }
+        Token { s, loc, unresolved_reader_variable: false }
     }
 
     /// Create a `Token` from a substring of the given `Token`.
@@ -176,7 +178,7 @@ impl Token {
     where
         R: RangeBounds<usize> + SliceIndex<str, Output = str>,
     {
-        Token { s: &self.s[range], loc }
+        Token { s: &self.s[range], loc, ..*self }
     }
 
     /// Create a `Token` from a subtring of the given `Token`,
@@ -208,7 +210,7 @@ impl Token {
                 break;
             }
         }
-        Token { s: &self.s[range], loc }
+        Token { s: &self.s[range], loc, ..*self }
     }
 
     pub fn as_str(&self) -> &'static str {
@@ -493,7 +495,7 @@ impl Borrow<str> for &Token {
 
 impl From<Loc> for Token {
     fn from(loc: Loc) -> Self {
-        Token { s: "", loc }
+        Self::from_static_str("", loc)
     }
 }
 

@@ -373,6 +373,9 @@ pub fn validate_trigger_key_bv(
     negated: bool,
     max_sev: Severity,
 ) -> bool {
+    if key.unresolved_reader_variable {
+        return false;
+    }
     let mut side_effects = false;
 
     // Scripted trigger?
@@ -1389,6 +1392,9 @@ pub fn validate_target_ok_this(
     sc: &mut ScopeContext,
     outscopes: Scopes,
 ) -> Scopes {
+    if token.unresolved_reader_variable {
+        return Scopes::all();
+    }
     if token.is_number() {
         #[allow(unused_mut)] // only needs mut for hoi4
         let mut number_scope = Scopes::Value;

@@ -1116,6 +1116,9 @@ pub fn validate_scope_chain(
     sc: &mut ScopeContext,
     qeq: bool,
 ) -> bool {
+    if token.unresolved_reader_variable {
+        return false;
+    }
     let part_vec = partition(token);
     for i in 0..part_vec.len() {
         let mut part_flags = PartFlags::empty();

@@ -1,0 +1,9 @@
+@known_number = 3
+@known_token = invalid_target
+reader_test = {
+    value = @known_number
+    add = @missing_value
+    add = @:load_variable missing_directive
+    add = invalid_target
+    add = @known_token
+}
