@@ -1,0 +1,10 @@
+﻿sample_start = {
+    start_date = 1066.9.15
+    character = { name = new_trader character_design_type = merchant title = k_sample }
+    character = { name = new_wanderer character_design_type = landless_adventurer title = k_sample }
+    character = { name = new_family character_design_type = noble_family title = k_sample }
+    character = { name = existing government = merchant_government title = k_sample }
+    character = { name = historical character_design_type = merchant history_id = sample title = k_sample }
+    character = { name = typo character_design_type = merchent title = k_sample }
+    character = { name = no_start character_design_type = merchant }
+}

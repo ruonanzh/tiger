@@ -1,0 +1,38 @@
+﻿market_test = {
+    target_type = trade_market
+    target_filter = domain_trade_markets
+    can_be_picked_trade_market = { exists = scope:target.trade_market_capital }
+    ai_targets = { ai_recipients = merchants_in_owned_markets }
+}
+category_test = {
+    interface = trade_market
+    target_type = trade_good_category
+    target_filter = all_trade_good_categories
+    can_be_picked_trade_good_category_type = { exists = scope:trade_market.trade_market_capital }
+    ai_targets = { ai_recipients = market_owners_on_routes }
+}
+goods_test = {
+    target_type = trade_good_type
+    target_filter = all_trade_goods
+    can_be_picked_trade_good_type = { exists = scope:target.trade_good_need_category }
+}
+monopoly_test = {
+    target_type = trade_monopoly
+    target_filter = trade_monopolies_in_owned_markets
+    can_be_picked_trade_monopoly = { exists = scope:target.monopoly_trade_market }
+}
+district_test = {
+    target_type = district
+    target_filter = trade_post
+    is_valid = { exists = scope:target.district_province }
+}
+invalid_test = {
+    target_type = trade_good_category_type
+    target_filter = trade_posts
+    ai_targets = { ai_recipients = market_owner_on_routes }
+    can_be_picked_trade_good_type = { invalid_trade_predicate = yes }
+}
+wrong_scope_test = {
+    target_type = district
+    is_valid = { exists = scope:target.monopoly_trade_market }
+}

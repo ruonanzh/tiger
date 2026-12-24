@@ -592,3 +592,34 @@ fn test_old_target_filter_wording() {
 
     dbg!(&reports);
 }
+
+#[test]
+fn test_trade_targets_and_bookmark_designs() {
+    let reports = check_mod_helper("mod_trade_bookmarks");
+    let check = |file: &str, msg: &str, expected: &[u32]| {
+        let mut lines = Vec::new();
+        for (report, occurrences) in &reports {
+            if report.msg.contains(msg) {
+                for p in occurrences {
+                    if p[0].loc.pathname() == file {
+                        lines.push(p[0].loc.line);
+                    }
+                }
+            }
+        }
+        lines.sort_unstable();
+        assert_eq!(lines, expected, "{file} {msg}");
+    };
+    let interactions = "common/character_interactions/probe.txt";
+    check(interactions, "expected one of", &[30, 31, 32]);
+    check(interactions, "unknown field", &[]);
+    check(interactions, "unknown token `invalid_trade_predicate`", &[33]);
+    check(interactions, "but scope seems to be", &[37]);
+    let bookmarks = "common/bookmarks/bookmarks/probe.txt";
+    check(bookmarks, "bookmark portrait for", &[6, 7, 8]);
+    check(bookmarks, "expected one of", &[8]);
+    check(bookmarks, "required field `title` missing", &[9]);
+    let duplicate = "a decision can have only one widget";
+    check("common/decisions/probe.txt", duplicate, &[3]);
+    assert!(reports.keys().any(|r| r.msg == duplicate && r.severity == Severity::Fatal));
+}

@@ -19,6 +19,20 @@ use crate::trigger::{validate_target, validate_trigger};
 use crate::validate::{validate_ai_chance, validate_duration, validate_modifiers_with_base};
 use crate::validator::Validator;
 
+// Keep the target choices and their saved scopes together. Trade posts use
+// district in vanilla even though the target_type list in the .info omits it.
+const TARGET_TYPES: [(&str, Option<Scopes>); 9] = [
+    ("artifact", Some(Scopes::Artifact)),
+    ("title", Some(Scopes::LandedTitle)),
+    ("men_at_arms", None),
+    ("court_position_type", Some(Scopes::CourtPositionType)),
+    ("trade_market", Some(Scopes::TradeMarket)),
+    ("trade_good_type", Some(Scopes::TradeGoodType)),
+    ("trade_good_category", Some(Scopes::TradeGoodCategory)),
+    ("trade_monopoly", Some(Scopes::TradeMonopoly)),
+    ("district", Some(Scopes::District)),
+];
+
 #[derive(Clone, Debug)]
 pub struct CharacterInteraction {}
 
@@ -48,13 +62,13 @@ impl DbKind for CharacterInteraction {
         sc.define_name("puppet_or_actor", Scopes::Character, key); // undocumented
         // TODO: figure out if there's a better way than exhaustively matching on "interface" and "special_interaction"
         if let Some(target_type) = block.get_field_value("target_type") {
-            if target_type.is("artifact") {
-                sc.define_name("target", Scopes::Artifact, target_type);
-            } else if target_type.is("title") {
-                sc.define_name("target", Scopes::LandedTitle, target_type);
+            if let Some((_, Some(scope))) =
+                TARGET_TYPES.iter().find(|(name, _)| target_type.is(name))
+            {
+                sc.define_name("target", *scope, target_type);
+            }
+            if target_type.is("title") {
                 sc.define_name("landed_title", Scopes::LandedTitle, target_type);
-            } else if target_type.is("court_position_type") {
-                sc.define_name("target", Scopes::CourtPositionType, target_type);
             }
         } else if let Some(interface) = block.get_field_value("interface") {
             if interface.is("interfere_in_war") || interface.is("call_ally") {
@@ -81,6 +95,12 @@ impl DbKind for CharacterInteraction {
             {
                 sc.define_name("scheme", Scopes::Scheme, special);
             }
+        }
+        // The market picker can accompany a separate trade good or category target.
+        if let Some(interface) = block.get_field_value("interface")
+            && interface.is("trade_market")
+        {
+            sc.define_name("trade_market", Scopes::TradeMarket, interface);
         }
         for block in block.get_field_blocks("send_option") {
             if let Some(token) = block.get_field_value("flag") {
@@ -365,10 +385,7 @@ impl DbKind for CharacterInteraction {
         vd.field_bool("diarch_interaction");
         vd.field_validated_sc("auto_accept", &mut sc.clone(), validate_bool_or_trigger);
 
-        vd.field_choice(
-            "target_type",
-            &["artifact", "title", "men_at_arms", "court_position_type"],
-        );
+        vd.field_choice("target_type", &TARGET_TYPES.map(|(name, _)| name));
         vd.field_choice(
             "target_source",
             &[
@@ -409,6 +426,14 @@ impl DbKind for CharacterInteraction {
         vd.field_trigger("can_be_picked_title", Tooltipped::Yes, &mut sc.clone());
         vd.field_trigger("can_be_picked_artifact", Tooltipped::Yes, &mut sc.clone());
         vd.field_trigger("can_be_picked_regiment", Tooltipped::Yes, &mut sc.clone());
+        for field in [
+            "can_be_picked_trade_market",
+            "can_be_picked_trade_good_type",
+            "can_be_picked_trade_good_category_type",
+            "can_be_picked_trade_monopoly",
+        ] {
+            vd.field_trigger(field, Tooltipped::Yes, &mut sc.clone());
+        }
 
         if let Some(key) = block.get_key("needs_confirmation") {
             let msg = "`needs_confirmation` is deprecated";

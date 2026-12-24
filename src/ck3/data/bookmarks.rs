@@ -96,8 +96,14 @@ fn validate_bookmark_character(
     toplevel: bool,
     start_date: Option<Date>,
 ) {
-    let existing_ruler =
-        !block.get_field_value("character_design_type").is_some_and(|t| t.is("noble_family"));
+    // The frontend has portraitless entries for new adventurers and merchants.
+    // Keep checking historical characters even when their government is the same.
+    let portrait_optional = match block.get_field_value("character_design_type").map(Token::as_str)
+    {
+        Some("noble_family") => true,
+        Some("landless_adventurer" | "merchant") => !block.has_key("history_id"),
+        _ => false,
+    };
     let mut vd = Validator::new(block, data);
     vd.field_bool("tutorial");
     vd.field_bool("test_default");
@@ -106,7 +112,7 @@ fn validate_bookmark_character(
         vd.field_value("name");
     } else {
         vd.field_item("name", Item::Localization);
-        if existing_ruler
+        if !portrait_optional
             && let Some(name) = block.get_field_value("name")
             && !data.item_exists(Item::BookmarkPortrait, name.as_str())
         {
@@ -166,7 +172,7 @@ fn validate_bookmark_character(
     });
     vd.field_choice(
         "character_design_type",
-        &["default", "landless_adventurer", "noble_family", "none"],
+        &["default", "landless_adventurer", "noble_family", "none", "merchant"],
     );
     vd.replaced_field("bookmark_type", "character_design_type");
     vd.field_item("target_title", Item::Title);

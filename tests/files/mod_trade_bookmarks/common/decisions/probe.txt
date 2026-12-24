@@ -1,0 +1,4 @@
+﻿example_decision = {
+    widget = { controller = create_holy_order }
+    widget = { controller = create_holy_order }
+}
