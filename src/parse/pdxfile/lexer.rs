@@ -140,8 +140,9 @@ pub struct Lexer<'input> {
     /// Iterator over the current `inputs` token.
     iter: Peekable<CharIndices<'input>>,
     /// How many nested braces are around the current char.
-    /// This is only used to warn about misaligned braces.
     brace_depth: usize,
+    /// Used to recognize separators between quoted CK3 define list elements.
+    previous_quoted: bool,
     /// Is the lexer inside a `@[` calculation?
     /// This restricts the chars allowed in identifiers.
     in_calc: bool,
@@ -166,6 +167,7 @@ impl<'input> Lexer<'input> {
             loc: inputs[0].loc,
             iter: inputs[0].as_str().char_indices().peekable(),
             brace_depth: 0,
+            previous_quoted: false,
             in_calc: false,
             pending_line_ignores: Vec::new(),
             pending_block_ignores: Vec::new(),
@@ -219,6 +221,19 @@ impl<'input> Lexer<'input> {
         self.inputs[self.inputs_index].as_str().len()
     }
 
+    fn is_define_separator(&self, offset: usize) -> bool {
+        Game::is_ck3()
+            && self.brace_depth == 2
+            && !self.in_calc
+            && self.loc.pathname().starts_with("common/defines")
+            && self.inputs[self.inputs_index].as_str().get(offset + 1..).is_some_and(|rest| {
+                rest.lines()
+                    .map(str::trim_start)
+                    .find(|line| !line.is_empty() && !line.starts_with('#'))
+                    .is_some_and(|line| line.starts_with('"'))
+            })
+    }
+
     /// Destructively check if there are any non-whitespace characters between here and the end of
     /// the input.
     fn only_whitespace_left(&mut self) -> bool {
@@ -265,6 +280,7 @@ impl Iterator for Lexer<'_> {
     type Item = Result<(usize, Lexeme, usize), LexError>;
 
     fn next(&mut self) -> Option<Self::Item> {
+        let mut after_quote = std::mem::take(&mut self.previous_quoted);
         while let Some((i, c)) = self.peek() {
             match c {
                 _ if c.is_ascii_whitespace() => self.consume(),
@@ -465,6 +481,7 @@ impl Iterator for Lexer<'_> {
                             continue;
                         } else if c == '"' && !escaped {
                             let token = id.take_to_token();
+                            self.previous_quoted = true;
                             let close_loc = self.loc;
                             self.consume();
 
@@ -478,7 +495,10 @@ impl Iterator for Lexer<'_> {
                                     // '#' could be an end of line comment, or the start of a format string.
                                     // Without additional context it's not safe to rely on, as it being parsed as a comment
                                     // when it's intended to be a format string will silence any further errors on that line.
-                                    && !next_char.is_some_and(|(_, nc)| nc.is_ascii_whitespace() || nc.is_comparator_char() || nc == '}')
+                                    && !next_char.is_some_and(|(offset, nc)| {
+                                        nc.is_ascii_whitespace() || nc.is_comparator_char()
+                                            || nc == '}' || (nc == ',' && self.is_define_separator(offset))
+                                    })
                             {
                                 let msg = "quoted string not closed";
                                 let info = "Matching close quote looks like it was intended to open. If this is a false positive, consider adding whitespace after the close quote.";
@@ -663,6 +683,10 @@ impl Iterator for Lexer<'_> {
                     self.consume();
                     return Some(Ok((i, Lexeme::Divide(token), i + 1)));
                 }
+                ',' if after_quote && self.is_define_separator(i) => {
+                    self.consume();
+                    after_quote = false;
+                }
                 // TODO: should really detect ^Z anywhere in the input.
                 // Move this to consume() ?
                 CONTROL_Z => {
@@ -681,6 +705,7 @@ impl Iterator for Lexer<'_> {
                 }
                 _ => {
                     self.apply_line_ignores();
+                    after_quote = false;
                     let msg = format!("unrecognized character `{c}`");
                     err(ErrorKey::ParseError).msg(msg).loc(self.loc).push();
                     self.consume();

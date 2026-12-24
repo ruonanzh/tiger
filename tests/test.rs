@@ -594,6 +594,28 @@ fn test_old_target_filter_wording() {
 }
 
 #[test]
+fn test_ck3_define_list_separators() {
+    let reports = check_mod_helper("mod_define_lists");
+    let lines = |file: &str, msg: &str| {
+        let mut found: Vec<_> = reports
+            .iter()
+            .filter(|(report, _)| report.msg.contains(msg))
+            .flat_map(|(_, occurrences)| occurrences)
+            .filter(|p| p[0].loc.pathname() == file)
+            .map(|p| p[0].loc.line)
+            .collect();
+        found.sort_unstable();
+        found.dedup();
+        found
+    };
+    let defines = "common/defines/probe.txt";
+    assert_eq!(lines(defines, "unrecognized character"), [5, 6, 10]);
+    assert!(lines(defines, "quoted string not closed").is_empty());
+    assert_eq!(lines(defines, "unknown define"), [11]);
+    assert_eq!(lines("common/scripted_effects/probe.txt", "unrecognized character"), [2]);
+}
+
+#[test]
 fn test_trade_targets_and_bookmark_designs() {
     let reports = check_mod_helper("mod_trade_bookmarks");
     let check = |file: &str, msg: &str, expected: &[u32]| {

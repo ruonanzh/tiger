@@ -1,0 +1,3 @@
+﻿probe = {
+    if = { debug_log = "a", "b" }
+}

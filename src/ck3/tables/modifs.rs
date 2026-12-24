@@ -295,7 +295,14 @@ pub fn lookup_modif(name: &Token, data: &Everything, warn: Option<Severity>) -> 
 
     // $SITUATION_TYPE$_supply_limit_add
     if let Some(s) = name_lc.strip_suffix_unchecked("_supply_limit_add") {
-        return modif_check(name, &s, Item::Situation, ModifKinds::Character, data, warn);
+        return modif_check(
+            name,
+            &s,
+            Item::Situation,
+            ModifKinds::Character | ModifKinds::Province | ModifKinds::County,
+            data,
+            warn,
+        );
     }
 
     // $SITUATION_TYPE$_supply_limit_mult

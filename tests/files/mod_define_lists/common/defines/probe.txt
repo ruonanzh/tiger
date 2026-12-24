@@ -1,0 +1,12 @@
+﻿NJominiPortraits = {
+    ACCESSORY_PREFIXES_BLOCK_0 = { "a ", "b" "c" }
+    ACCESSORY_PREFIXES_BLOCK_1 = { "a" , # keep comments
+        "b" }
+    ACCESSORY_PREFIXES_BLOCK_2 = { "a", }
+    ACCESSORY_PREFIXES_BLOCK_3 = { "a",, "b" }
+}
+NTrade = {
+    BASE_TRADE_CAPACITY = 5
+    TRADER_APTITUDE_LEVEL_BREAKPOINTS = { 1, 2 }
+    UNRECOGNIZED_DEFINE = 3
+}
