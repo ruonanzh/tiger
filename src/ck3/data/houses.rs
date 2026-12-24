@@ -85,7 +85,7 @@ impl DbKind for HouseAspiration {
     fn validate(&self, key: &Token, block: &Block, data: &Everything) {
         let mut vd = Validator::new(block, data);
 
-        let loca = format!("{key}_house_power");
+        let loca = format!("{key}_house_aspiration");
         data.verify_exists_implied(Item::Localization, &loca, key);
 
         data.verify_icon("NGameIcons|HOUSE_POWER_BONUS_ICON_PATH", key, ".dds");
@@ -119,7 +119,7 @@ impl DbKind for HouseAspiration {
                 vd.field_validated_block(field, |block, data| {
                     let mut vd = Validator::new(block, data);
                     vd.unknown_value_fields(|key, value| {
-                        let loca = format!("house_power_parameter_{key}");
+                        let loca = format!("house_aspiration_parameter_{key}");
                         data.verify_exists_implied(Item::Localization, &loca, key);
 
                         let mut vvd = ValueValidator::new(value, data);

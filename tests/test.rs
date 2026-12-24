@@ -404,6 +404,28 @@ fn test_scripted_gui_scope_none() {
 }
 
 #[test]
+fn test_story_intervals() {
+    // In CK3 1.21.2 a named block containing only a constant ticks every day.
+    let mut reports = check_mod_helper("mod4");
+    let file = "common/script_values/story_intervals.txt";
+    let msg = "dynamic script values are not allowed here";
+    let report = take_report(&mut reports, file, msg).expect("block interval");
+    assert_eq!(report.1[0].loc.line, 2);
+    assert!(take_report(&mut reports, file, msg).is_none());
+    assert!(take_report(&mut reports, "common/story_cycles/intervals.txt", msg).is_none());
+}
+
+#[test]
+fn test_house_aspiration_localization() {
+    let mut reports = check_mod_helper("mod4");
+    let file = "common/house_aspirations/aspiration.txt";
+    for key in ["legacy_only_house_aspiration", "house_aspiration_parameter_legacy_bonus"] {
+        assert!(take_report_contains(&mut reports, file, key).is_some(), "{key}");
+    }
+    assert!(take_report_contains(&mut reports, file, "localization key").is_none());
+}
+
+#[test]
 fn test_script_value_branch_guards() {
     let reports = check_mod_helper("mod4");
     let file = "common/script_values/branch_guards.txt";

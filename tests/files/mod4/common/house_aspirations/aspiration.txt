@@ -1,0 +1,11 @@
+﻿test_aspiration = {
+    level = {
+        parameters = { test_family_bonus = yes }
+        house_head_parameters = { test_head_bonus = yes }
+    }
+}
+legacy_only = {
+    level = {
+        parameters = { legacy_bonus = yes }
+    }
+}

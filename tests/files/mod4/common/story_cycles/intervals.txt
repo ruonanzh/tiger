@@ -1,0 +1,5 @@
+﻿test_intervals = {
+    effect_group = { days = 180 }
+    effect_group = { days = test_scalar_interval }
+    effect_group = { days = test_block_interval }
+}

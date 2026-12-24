@@ -1,0 +1,2 @@
+﻿test_scalar_interval = 180
+test_block_interval = { value = 180 }
