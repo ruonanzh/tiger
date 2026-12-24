@@ -1,6 +1,7 @@
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-use crate::block::Block;
+use crate::block::{BV, Block, Field};
 use crate::ck3::data::titles::Tier;
 use crate::date::Date;
 use crate::everything::Everything;
@@ -105,15 +106,31 @@ impl TitleHistory {
         Self { key, block, tier }
     }
 
+    // CK3 applies equal-date entries in source order. max_by_key keeps the last tie,
+    // and get_field does the same for repeated assignments within one block.
+    fn dated_fields(&self, name: &str) -> impl Iterator<Item = (Date, &BV)> {
+        self.block.iter_fields().filter_map(move |Field(key, _, value)| {
+            Some((Date::try_from(key).ok()?, value.get_block()?.get_field(name)?))
+        })
+    }
+
     pub fn verify_has_holder(&self, token: &Token, date: Date, data: &Everything, overlord: &str) {
         let info = format!("setting the {overlord} will not have effect here");
 
-        if let Some(holder) = self.block.get_field_at_date("holder", date) {
+        let holder = self
+            .dated_fields("holder")
+            .filter(|(when, _)| *when <= date)
+            .max_by_key(|(when, _)| *when)
+            .map(|(_, field)| field)
+            .or_else(|| self.block.get_field("holder"));
+        if let Some(holder) = holder {
             // if holder is not a value then we already warned about that
             if let Some(holder) = holder.get_value() {
                 if holder.is("0") {
                     let msg = format!("{token} has no holder at {date}");
                     err(ErrorKey::History).msg(msg).info(info).loc(token).push();
+                } else if !data.item_exists(Item::Character, holder.as_str()) {
+                    data.verify_exists_implied(Item::Character, holder.as_str(), token);
                 } else if !data.characters.is_alive(holder, date) {
                     let msg = format!("holder of {token} is not alive at {date}");
                     err(ErrorKey::History).msg(msg).info(info).loc(token).push();
@@ -125,7 +142,7 @@ impl TitleHistory {
         }
     }
 
-    pub fn validate_history(&self, date: Date, block: &Block, data: &Everything) {
+    fn validate_history(&self, date: Date, block: &Block, data: &Everything, liege: Option<&BV>) {
         let mut vd = Validator::new(block, data);
         vd.field_numeric("change_development_level");
         vd.field_numeric("change_prosperity_level");
@@ -155,7 +172,10 @@ impl TitleHistory {
                     let msg = format!("liege must be higher tier than {}", self.key);
                     err(ErrorKey::TitleTier).msg(msg).loc(token).push();
                 }
-                data.title_history.verify_has_holder(token, date, data, "liege");
+                // Validate references and tier even when a later entry supersedes this link.
+                if liege.and_then(BV::get_value).is_some_and(|last| std::ptr::eq(last, token)) {
+                    data.title_history.verify_has_holder(token, date, data, "liege");
+                }
             }
         }
 
@@ -174,6 +194,10 @@ impl TitleHistory {
         vd.field_validated_block("tributary_of", |block, data| {
             let mut vd = Validator::new(block, data);
             vd.field_validated_value("suzerain", |_, mut vvd| {
+                if vvd.value().is("0") {
+                    vvd.accept();
+                    return;
+                }
                 vvd.item(Item::Title);
                 data.title_history.verify_has_holder(vvd.value(), date, data, "suzerain");
             });
@@ -203,8 +227,9 @@ impl TitleHistory {
         data.verify_exists(Item::Title, &self.key);
 
         let mut vd = Validator::new(&self.block, data);
+        let lieges: BTreeMap<_, _> = self.dated_fields("liege").collect();
         vd.validate_history_blocks(|date, _key, block, data| {
-            self.validate_history(date, block, data);
+            self.validate_history(date, block, data, lieges.get(&date).copied());
         });
     }
 }
