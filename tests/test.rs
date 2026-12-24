@@ -278,6 +278,28 @@ fn test_mod3() {
 }
 
 #[test]
+fn test_ck3_failure_only_boolean_or() {
+    let reports = check_mod_helper("mod_or_tooltip");
+    assert!(reports.keys().any(|r| r.msg.contains("unknown token `unknown_condition`")));
+    assert!(reports.keys().any(|r| r.msg.contains("unexpected comparator !=")));
+    let mut lines = Vec::new();
+    for (report, occurrences) in reports {
+        if report.msg.contains("OR is a too complex trigger") {
+            assert_eq!(report.severity, Severity::Warning);
+            for pointers in occurrences {
+                assert_eq!(
+                    pointers[0].loc.pathname(),
+                    Path::new("common/character_interactions/tooltip.txt")
+                );
+                lines.push(pointers[0].loc.line);
+            }
+        }
+    }
+    lines.sort_unstable();
+    assert_eq!(lines, [8, 9, 10, 11, 12, 13]);
+}
+
+#[test]
 fn test_mod_or_single() {
     let mut reports = check_mod_helper("mod_or_single");
 

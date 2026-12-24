@@ -43,6 +43,10 @@ const VARIABLE_MAP_CONTAINS: Trigger = Block(&[
     ("target", ScopeOkThis(Scopes::all_but_none())),
 ]);
 
+pub(crate) fn is_builtin_boolean(name: &Token) -> bool {
+    matches!(TRIGGER_MAP.get(name.as_str().to_ascii_lowercase().as_str()), Some((_, Boolean)))
+}
+
 /// LAST UPDATED CK3 VERSION 1.20.1
 pub fn scope_trigger(name: &Token, data: &Everything) -> Option<(Scopes, Trigger)> {
     let name_lc = name.as_str().to_ascii_lowercase();

@@ -1,0 +1,16 @@
+﻿test_interaction = {
+    category = interaction_category_diplomacy
+    is_valid_showing_failures_only = {
+        scope:actor = {
+            OR = { is_adult = yes is_married = no }
+            test_predicates = yes
+            OR = { is_ai = no is_alive = yes is_ruler = yes }
+            OR = { is_adult = yes AND = { is_married = no is_ai = yes } }
+            OR = { is_married = yes age > 20 }
+            OR = { is_adult = yes is_ai = var:choice }
+            OR = { is_adult = yes unknown_condition = no }
+            OR = { is_ai = yes test_predicates = yes }
+            OR = { is_ai = yes is_adult != no }
+        }
+    }
+}

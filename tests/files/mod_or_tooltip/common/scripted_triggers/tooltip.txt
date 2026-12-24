@@ -1,0 +1,3 @@
+﻿test_predicates = {
+    OR = { is_ruler = yes is_imprisoned = no }
+}

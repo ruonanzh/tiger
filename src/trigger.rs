@@ -116,6 +116,23 @@ pub fn validate_trigger_max_sev(
     )
 }
 
+// CK3 1.21.2 lists each failed alternative for a flat OR of boolean predicates.
+// Inspect every item so that a nested block or a stray value cannot be skipped.
+#[cfg(feature = "ck3")]
+fn simple_boolean_or(block: &Block, data: &Everything) -> bool {
+    block.num_items() >= 2
+        && block.iter_items().all(|item| {
+            let Some(Field(key, Comparator::Equals(Single), BV::Value(value))) = item.get_field()
+            else {
+                return false;
+            };
+            matches!(value.as_str(), "yes" | "no" | "YES" | "NO")
+                && crate::ck3::tables::triggers::is_builtin_boolean(key)
+                && data.get_trigger(key).is_none()
+                && !data.script_value_exists(key.as_str())
+        })
+}
+
 /// The interface to trigger validation when [`validate_trigger`] is too limited.
 ///
 /// `caller` is the key that opened this trigger. It is used to determine which special cases apply.
@@ -152,9 +169,19 @@ pub fn validate_trigger_internal(
         caller
     };
 
+    #[cfg(feature = "ck3")]
+    let simple_or = tooltipped == Tooltipped::FailuresOnly
+        && caller == "or"
+        && !negated
+        && Game::is_ck3()
+        && simple_boolean_or(block, data);
+    #[cfg(not(feature = "ck3"))]
+    let simple_or = false;
+
     // If this condition looks weird, it's because the negation from for example NOR has already
     // been applied to the `negated` value.
     if tooltipped == Tooltipped::FailuresOnly
+        && !simple_or
         && ((negated && (caller == "and" || caller == "nand"))
             || (!negated && (caller == "or" || caller == "nor" || caller == "all_false")))
     {
