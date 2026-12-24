@@ -590,7 +590,11 @@ pub fn scope_to_scope(name: &Token, inscopes: Scopes) -> Option<(Scopes, Scopes)
 /// Returns a pair of `Scopes` and the type of argument it accepts.
 /// The first `Scopes` is the scope types this token can accept as input, and the second one is
 /// the scope types it may return. The first will be `Scopes::None` if it needs no input.
-pub fn scope_prefix(prefix: &Token) -> Option<(Scopes, Scopes, ArgumentValue)> {
+pub fn scope_prefix(prefix: &Token, _data: &Everything) -> Option<(Scopes, Scopes, ArgumentValue)> {
+    #[cfg(feature = "vic3")]
+    if _data.vic3_at_least_1_15_3() && prefix.lowercase_is("ai_become_subject_value") {
+        return Some((Scopes::Country, Scopes::Value, ArgumentValue::Scope(Scopes::Country)));
+    }
     let scope_prefix = match Game::game() {
         #[cfg(feature = "ck3")]
         Game::Ck3 => crate::ck3::tables::targets::scope_prefix,

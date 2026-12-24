@@ -6,7 +6,7 @@ use anyhow::Result;
 #[cfg(feature = "vic3")]
 pub fn show_vic3_version_banner(baseline: &str, installed: Option<&str>) {
     eprintln!(
-        "Tiger Victoria 3 baseline: {baseline}; includes selected rule updates through 1.15.2."
+        "Tiger Victoria 3 baseline: {baseline}; includes selected rule updates through 1.15.3."
     );
     if let Some(installed) = installed {
         eprintln!("Detected Victoria 3 version: {installed}.");

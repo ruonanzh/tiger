@@ -2219,7 +2219,7 @@ pub fn validate_argument(
         }
         validate_argument_internal(arg, validation, data, sc);
         sc.replace(outscopes, func.clone());
-    } else if let Some(entry) = scope_prefix(func) {
+    } else if let Some(entry) = scope_prefix(func, data) {
         validate_argument_scope(part_flags, entry, part, func, arg, data, sc);
     } else {
         #[cfg(feature = "vic3")]
@@ -2284,7 +2284,7 @@ pub fn validate_prefix(
         validate_argument_internal(arg, validation, data, sc);
         sc.replace(outscopes, prefix.clone());
         true
-    } else if let Some(entry) = scope_prefix(prefix) {
+    } else if let Some(entry) = scope_prefix(prefix, data) {
         validate_argument_scope(part_flags, entry, part, prefix, arg, data, sc);
         true
     } else {

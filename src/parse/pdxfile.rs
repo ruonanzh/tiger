@@ -156,29 +156,60 @@ impl MacroComponent {
     }
 }
 
+// Vic3 scripted triggers can use a quoted scope call as a key, e.g.
+// "ai_army_comparison($TARGET$)" > 0. Leave ordinary quoted text alone.
+fn quoted_scope_param(token: &Token) -> Option<(usize, &str)> {
+    if !Game::is_vic3() || !token.is_quoted() {
+        return None;
+    }
+    let (name, arg) = token.as_str().split_once("($")?;
+    let param = arg.strip_suffix("$)")?;
+    if name.is_empty()
+        || param.is_empty()
+        || !name.bytes().chain(param.bytes()).all(|c| c.is_ascii_alphanumeric() || c == b'_')
+    {
+        return None;
+    }
+    Some((name.len() + 1, param))
+}
+
 /// Split a block that contains macro parameters (represented here as a [`Token`] containing its
 /// source script) into [`MacroComponent`].
 ///
 /// Having this available will speed up macro re-parsing later.
 ///
-/// The function is aware of comments and quoted strings and will avoid detecting macro parameters
-/// inside those.
+/// Ignore comments and quoted strings except Vic3 parameterized scope keys.
 fn split_macros(token: &Token) -> Vec<MacroComponent> {
     let mut vec = Vec::new();
     let mut index_loc = (0, token.loc);
     for lex in Lexer::new(slice::from_ref(token)).flatten() {
-        #[allow(clippy::cast_possible_truncation)]
-        if let (start, Lexeme::MacroParam(param), end) = lex {
-            // The param token does not include the enclosing `$` chars, but the start..end range does.
-            vec.push(MacroComponent {
-                kind: MacroComponentKind::Source,
-                token: token.subtoken(index_loc.0..start, index_loc.1),
-            });
-            // Do this before pushing `param` to the vec, because it uses `param`.
-            index_loc = (end, param.loc);
-            index_loc.1.column += 1 + param.as_str().chars().count() as u32;
-            vec.push(MacroComponent { kind: MacroComponentKind::Macro, token: param });
-        }
+        let (start, param, end) = match lex {
+            (start, Lexeme::MacroParam(param), end) => (start, param, end),
+            (start, Lexeme::General(key), end)
+                if key.is_quoted()
+                    && token.as_str().get(start + 1..end.saturating_sub(1))
+                        == Some(key.as_str())
+                    && token.as_str()[end..]
+                        .trim_start()
+                        .starts_with(['=', '<', '>', '!', '?']) =>
+            {
+                let Some((offset, name)) = quoted_scope_param(&key) else { continue };
+                let start = start + 1 + offset;
+                let mut loc = key.loc;
+                loc.column += u32::try_from(offset + 1).unwrap();
+                (start, Token::new(name, loc), start + name.len() + 2)
+            }
+            _ => continue,
+        };
+        // The param token does not include the enclosing `$` chars, but the start..end range does.
+        vec.push(MacroComponent {
+            kind: MacroComponentKind::Source,
+            token: token.subtoken(index_loc.0..start, index_loc.1),
+        });
+        // Do this before pushing `param` to the vec, because it uses `param`.
+        index_loc = (end, param.loc);
+        index_loc.1.column += 1 + u32::try_from(param.as_str().chars().count()).unwrap();
+        vec.push(MacroComponent { kind: MacroComponentKind::Macro, token: param });
     }
     vec.push(MacroComponent {
         kind: MacroComponentKind::Source,

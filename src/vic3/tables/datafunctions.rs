@@ -87,6 +87,14 @@ pub static FUNCTIONS_MAP: LazyLock<FunctionsMap> = LazyLock::new(|| functions_ma
 pub static FUNCTIONS_MAP_1_15_2: LazyLock<FunctionsMap> =
     LazyLock::new(|| functions_map(FUNCTIONS_VIC3_1_15_2));
 
+pub static FUNCTIONS_MAP_1_15_3: LazyLock<FunctionsMap> = LazyLock::new(|| {
+    let mut map = FUNCTIONS_MAP_1_15_2.clone();
+    for &(name, from, args, to) in FUNCTIONS_VIC3_1_15_3 {
+        map.entry(name).or_default().push((from, args, to));
+    }
+    map
+});
+
 fn functions_map(additional: &[(&'static str, Datatype, Args, Datatype)]) -> FunctionsMap {
     let mut map = FunctionsMap::default();
     for (name, from, args, to) in FUNCTIONS_VIC3.iter().chain(additional).copied() {
@@ -94,6 +102,11 @@ fn functions_map(additional: &[(&'static str, Datatype, Args, Datatype)]) -> Fun
     }
     map
 }
+
+pub static LOWERCASE_DATATYPE_SET_1_15_3: LazyLock<TigerHashSet<CaseInsensitiveStr>> =
+    LazyLock::new(|| {
+        FUNCTIONS_VIC3_1_15_3.iter().map(|&(name, _, _, _)| CaseInsensitiveStr(name)).collect()
+    });
 
 pub static LOWERCASE_DATATYPE_SET_1_15_2: LazyLock<TigerHashSet<CaseInsensitiveStr>> =
     LazyLock::new(|| {

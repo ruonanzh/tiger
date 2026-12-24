@@ -211,7 +211,11 @@ Value: (Token, HasMacroParams) = {
 /// @var reader variables are not handled here;
 /// they get a separate alternative in `BlockItem` or `FileItem`.
 Key: (Token, HasMacroParams) = {
-    <token:token> => (token.into_token(), false),
+    <token:token> => {
+        let token = token.into_token();
+        let has_param = crate::parse::pdxfile::quoted_scope_param(&token).is_some();
+        (token, has_param)
+    },
     <token:Calculation> => (token, false),
     <param:param> => (param.into_token(), true),
     // Edge case: using `@:load_variable` to name the key

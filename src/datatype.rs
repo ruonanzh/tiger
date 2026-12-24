@@ -270,7 +270,7 @@ pub fn validate_datatypes(
         }
 
         let lookup_gf = lookup_global_function(code.name.as_str(), data);
-        let lookup_gp = lookup_global_promote(code.name.as_str());
+        let lookup_gp = lookup_global_promote(code.name.as_str(), data);
         let lookup_f = lookup_function(code.name.as_str(), curtype, data);
         let lookup_p = lookup_promote(code.name.as_str(), curtype);
 
@@ -901,7 +901,14 @@ pub fn validate_datatypes(
     curtype
 }
 
-fn lookup_global_promote(lookup_name: &str) -> Option<(Args, Datatype)> {
+fn lookup_global_promote(lookup_name: &str, _data: &Everything) -> Option<(Args, Datatype)> {
+    #[cfg(feature = "vic3")]
+    if Game::is_vic3()
+        && !_data.vic3_at_least_1_15_3()
+        && matches!(lookup_name, "ConstructionAmountMenu" | "ConstructionAmountMenuItem")
+    {
+        return None;
+    }
     let global_promotes_map = match Game::game() {
         #[cfg(feature = "ck3")]
         Game::Ck3 => &crate::ck3::tables::datafunctions::GLOBAL_PROMOTES_MAP,
@@ -1008,6 +1015,10 @@ fn lookup_function(
         #[cfg(feature = "ck3")]
         Game::Ck3 => &crate::ck3::tables::datafunctions::FUNCTIONS_MAP,
         #[cfg(feature = "vic3")]
+        Game::Vic3 if data.vic3_at_least_1_15_3() => {
+            &crate::vic3::tables::datafunctions::FUNCTIONS_MAP_1_15_3
+        }
+        #[cfg(feature = "vic3")]
         Game::Vic3 if data.vic3_at_least_1_15_2() => {
             &crate::vic3::tables::datafunctions::FUNCTIONS_MAP_1_15_2
         }
@@ -1050,6 +1061,13 @@ fn lookup_alternative(
     lookup_name: &'static str,
     #[cfg_attr(not(feature = "vic3"), allow(unused_variables))] data: &Everything,
 ) -> Option<&'static str> {
+    #[cfg(feature = "vic3")]
+    if data.vic3_at_least_1_15_3()
+        && let Some(name) = crate::vic3::tables::datafunctions::LOWERCASE_DATATYPE_SET_1_15_3
+            .get(&CaseInsensitiveStr(lookup_name))
+    {
+        return Some(name.0);
+    }
     #[cfg(feature = "vic3")]
     if data.vic3_at_least_1_15_2()
         && let Some(name) = crate::vic3::tables::datafunctions::LOWERCASE_DATATYPE_SET_1_15_2

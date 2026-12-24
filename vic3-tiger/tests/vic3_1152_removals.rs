@@ -97,7 +97,7 @@ fn subject_release_removals_follow_installed_version() {
     assert_report(&legacy, "validation", "expected yes or no", SUBJECT_TYPES, 5);
 
     let (updated, stderr) = validate(&game, &mod_dir, Some("1.15.2"));
-    assert!(stderr.contains("Tiger Victoria 3 baseline: 1.13.5 (Matcha); includes selected rule updates through 1.15.2."), "{stderr}");
+    assert!(stderr.contains("Tiger Victoria 3 baseline: 1.13.5 (Matcha); includes selected rule updates through 1.15.3."), "{stderr}");
     assert_eq!(updated.len(), 3, "{updated:#?}");
     assert_report(&updated, "removed", REMOVED_FIELD, SUBJECT_TYPES, 2);
     assert_report(&updated, "removed", REMOVED_FIELD, SUBJECT_TYPES, 5);

@@ -941,6 +941,11 @@ impl Everything {
         Game::is_vic3() && self.vic3_game_version.is_some_and(|version| version >= (1, 15, 2))
     }
 
+    #[cfg(feature = "vic3")]
+    pub(crate) fn vic3_at_least_1_15_3(&self) -> bool {
+        Game::is_vic3() && self.vic3_game_version.is_some_and(|version| version >= (1, 15, 3))
+    }
+
     pub fn validate_all(&self) {
         scope(|s| {
             self.validate_all_generic(s);

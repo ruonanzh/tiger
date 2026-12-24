@@ -14,6 +14,20 @@ pub static DEFINES_MAP: LazyLock<TigerHashMap<&'static str, DefineType>> = LazyL
     hash
 });
 
+pub static DEFINES_MAP_1_15_3: LazyLock<TigerHashMap<&'static str, DefineType>> =
+    LazyLock::new(|| {
+        let mut map = DEFINES_MAP.clone();
+        for key in [
+            "NCountry|CONSTRUCTION_QUEUE_INCREMENT_BULK_MEDIUM",
+            "NCountry|CONSTRUCTION_QUEUE_INCREMENT_BULK_LARGE",
+            "NCountry|CONSTRUCTION_QUEUE_INCREMENT_BULK_HUGE",
+            "NCountry|INCORPORATION_TIME_SAME_TRADITION",
+        ] {
+            map.insert(key, DefineType::Number);
+        }
+        map
+    });
+
 // LAST UPDATED VIC3 VERSION 1.9.7
 // See common/defines. Remember the ones in ../jomini/
 const DEFINES: &[(&str, DefineType)] = &[

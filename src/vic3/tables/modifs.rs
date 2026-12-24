@@ -64,6 +64,11 @@ pub fn lookup_engine_modif(
     data: &Everything,
     warn: Option<Severity>,
 ) -> Option<ModifKinds> {
+    if data.vic3_at_least_1_15_3()
+        && name_lc.as_str() == "country_liberate_without_secession_movement_bool"
+    {
+        return Some(ModifKinds::Country);
+    }
     if let result @ Some(_) = MODIF_MAP.get(name_lc).copied() {
         return result;
     }
@@ -313,6 +318,12 @@ pub fn lookup_engine_modif(
     // country_$PopType$_pol_str_mult
     // country_$PopType$_voting_power_add
     if let Some(part) = name_lc.strip_prefix_unchecked("country_") {
+        if data.vic3_at_least_1_15_3()
+            && let Some(pop) = part.strip_suffix_unchecked("_pol_str_add")
+        {
+            maybe_warn(Item::PopType, &pop, name, data, warn);
+            return Some(ModifKinds::Country);
+        }
         for &sfx in &["_pol_str_mult", "_voting_power_add"] {
             if let Some(part) = part.strip_suffix_unchecked(sfx) {
                 maybe_warn(Item::PopType, &part, name, data, warn);

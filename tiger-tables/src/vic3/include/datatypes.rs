@@ -103,6 +103,8 @@ pub enum Vic3Datatype {
     ConfirmationWindow,
     ConsoleMenuItem,
     ConsoleWindow,
+    ConstructionAmountMenu,
+    ConstructionAmountMenuItem,
     ConstructionPanel,
     ConstructionQueueElement,
     Container,

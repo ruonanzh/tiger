@@ -95,6 +95,10 @@ impl Define {
             #[cfg(feature = "ck3")]
             Game::Ck3 => &crate::ck3::tables::defines::DEFINES_MAP,
             #[cfg(feature = "vic3")]
+            Game::Vic3 if data.vic3_at_least_1_15_3() => {
+                &crate::vic3::tables::defines::DEFINES_MAP_1_15_3
+            }
+            #[cfg(feature = "vic3")]
             Game::Vic3 => &crate::vic3::tables::defines::DEFINES_MAP,
             #[cfg(feature = "imperator")]
             Game::Imperator => &crate::imperator::tables::defines::DEFINES_MAP,

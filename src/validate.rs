@@ -991,7 +991,7 @@ pub fn validate_scope_chain(
                 if let Some((prefix, arg)) = part.split_once(':') {
                     #[allow(clippy::if_same_then_else)] // cfg attributes give a false positive here
                     // known prefix
-                    if let Some(entry) = scope_prefix(&prefix) {
+                    if let Some(entry) = scope_prefix(&prefix, data) {
                         validate_argument_scope(part_flags, entry, part, &prefix, &arg, data, sc);
                     } else {
                         let msg = format!("unknown prefix `{prefix}:`");

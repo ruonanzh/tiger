@@ -10,7 +10,10 @@ use crate::vic3::tables::misc::*;
 
 use Trigger::*;
 
-pub fn scope_trigger(name: &Token, _data: &Everything) -> Option<(Scopes, Trigger)> {
+pub fn scope_trigger(name: &Token, data: &Everything) -> Option<(Scopes, Trigger)> {
+    if data.vic3_at_least_1_15_3() && name.lowercase_is("trade_capacity_delta") {
+        return Some((Scopes::State, CompareValue));
+    }
     let name_lc = name.as_str().to_ascii_lowercase();
     TRIGGER_MAP.get(&*name_lc).copied()
 }
