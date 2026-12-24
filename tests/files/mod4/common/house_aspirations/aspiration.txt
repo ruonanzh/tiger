@@ -7,5 +7,6 @@
 legacy_only = {
     level = {
         parameters = { legacy_bonus = yes }
+        house_head_parameters = { optional_head_bonus = no invalid_bonus = 2 }
     }
 }

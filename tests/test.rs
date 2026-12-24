@@ -419,10 +419,41 @@ fn test_story_intervals() {
 fn test_house_aspiration_localization() {
     let mut reports = check_mod_helper("mod4");
     let file = "common/house_aspirations/aspiration.txt";
-    for key in ["legacy_only_house_aspiration", "house_aspiration_parameter_legacy_bonus"] {
-        assert!(take_report_contains(&mut reports, file, key).is_some(), "{key}");
-    }
+    assert!(take_report_contains(&mut reports, file, "legacy_only_house_aspiration").is_some());
+    assert!(take_report_contains(&mut reports, file, "expected yes or no").is_some());
     assert!(take_report_contains(&mut reports, file, "localization key").is_none());
+}
+
+#[test]
+fn test_activity_planner_localization() {
+    let reports = check_mod_helper("mod4");
+    let file = "common/activities/activity_types/planner.txt";
+    let missing = |key: &str| {
+        reports.iter().any(|(report, occurrences)| {
+            report.msg.ends_with(&format!("localization key {key}"))
+                && occurrences.iter().any(|p| p[0].loc.pathname() == file)
+        })
+    };
+    for key in [
+        "solo_activity",
+        "solo_activity_host_desc",
+        "normal_category",
+        "visible_option",
+        "featured_guest_desc",
+        "guest_activity_guest_help_text",
+        "invite_activity_guest_help_text",
+        "default_activity_guest_help_text",
+    ] {
+        assert!(missing(key), "{key}");
+    }
+    for key in [
+        "solo_activity_name",
+        "solo_activity_owner",
+        "hidden_category",
+        "solo_activity_guest_help_text",
+    ] {
+        assert!(!missing(key), "{key}");
+    }
 }
 
 #[test]

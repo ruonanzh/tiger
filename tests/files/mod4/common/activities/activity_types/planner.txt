@@ -1,0 +1,12 @@
+solo_activity = {
+    special_option_category = hidden_category
+    options = {
+        hidden_category = { visible_option = {} }
+        normal_category = {}
+    }
+    special_guests = {}
+    guest_invite_rules = { rules = {} defaults = {} }
+}
+guest_activity = { special_guests = { featured_guest = {} } }
+invite_activity = { guest_invite_rules = { rules = { 1 = friends } } }
+default_activity = { guest_invite_rules = { defaults = { 1 = friends } } }

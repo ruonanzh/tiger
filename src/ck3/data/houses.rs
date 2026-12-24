@@ -120,7 +120,8 @@ impl DbKind for HouseAspiration {
                     let mut vd = Validator::new(block, data);
                     vd.unknown_value_fields(|key, value| {
                         let loca = format!("house_aspiration_parameter_{key}");
-                        data.verify_exists_implied(Item::Localization, &loca, key);
+                        // GetLevelDesc omits parameters without display text.
+                        data.mark_used(Item::Localization, &loca);
 
                         let mut vvd = ValueValidator::new(value, data);
                         vvd.bool();

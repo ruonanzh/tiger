@@ -85,18 +85,28 @@ impl DbKind for ActivityType {
         let has_special_option = block.has_key("special_option_category");
 
         data.verify_exists(Item::Localization, key);
-        let loca = format!("{key}_name");
-        data.verify_exists_implied(Item::Localization, &loca, key);
+        // The activity list uses the base name and the host character.
+        data.mark_used(Item::Localization, &format!("{key}_name"));
+        data.mark_used(Item::Localization, &format!("{key}_owner"));
         let loca = format!("{key}_desc");
-        data.verify_exists_implied(Item::Localization, &loca, key);
-        let loca = format!("{key}_owner");
         data.verify_exists_implied(Item::Localization, &loca, key);
         let loca = format!("{key}_destination_selection");
         data.verify_exists_implied(Item::Localization, &loca, key);
         let loca = format!("{key}_selection_tooltip");
         data.verify_exists_implied(Item::Localization, &loca, key);
-        let loca = format!("{key}_guest_help_text");
-        data.verify_exists_implied(Item::Localization, &loca, key);
+        // The planner hides the guest list when there are no guests to configure.
+        let has_guests = block
+            .get_field_block("special_guests")
+            .is_some_and(|guests| guests.iter_definitions().next().is_some());
+        let has_rules = block.get_field_block("guest_invite_rules").is_some_and(|rules| {
+            ["rules", "defaults"]
+                .iter()
+                .any(|field| rules.get_field_block(field).is_some_and(|b| b.num_items() > 0))
+        });
+        if has_guests || has_rules {
+            let loca = format!("{key}_guest_help_text");
+            data.verify_exists_implied(Item::Localization, &loca, key);
+        }
         let loca = format!("{key}_predicted_cost");
         data.verify_exists_implied(Item::Localization, &loca, key);
         let loca = format!("TRAVEL_NAME_FOR_{key}");
@@ -266,11 +276,11 @@ impl DbKind for ActivityType {
             let mut vd = Validator::new(block, data);
             vd.unknown_block_fields(|key, block| {
                 // option categories
-                data.verify_exists(Item::Localization, key);
                 let mut vd = Validator::new(block, data);
                 let is_special_option =
                     special_option_category.is_some_and(|special| key.is(special.as_str()));
                 if !is_special_option {
+                    data.verify_exists(Item::Localization, key);
                     let define = "NGameIcons|ACTIVITY_OPTION_CATEGORY_TEXTURE_PATH";
                     data.verify_icon(define, key, ".dds");
                 }
