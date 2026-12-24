@@ -62,7 +62,19 @@ pub const FUNCTIONS_VIC3_1_15_3: &[(&str, Datatype, Args, Datatype)] = &[
 
 pub const GLOBAL_FUNCTIONS_VIC3_1_15_2: &[(&str, Args, Datatype)] =
     &[("GetNumSelectedFleetsMissionSeaRegions", Args::Args(&[]), int32)];
+pub const PROMOTES_VIC3_1_15_2: &[(&str, Datatype, Args, Datatype)] = &[
+    ("AccessWarParticipant", Vic3(BattleParticipant), Args::Args(&[]), Vic3(WarParticipant)),
+];
 pub const FUNCTIONS_VIC3_1_15_2: &[(&str, Datatype, Args, Datatype)] = &[
+    ("GetTargetInvolvementTooltipTagIn", Vic3(Country), Args::Args(&[DType(Unknown)]), CString),
+    ("GetSelectionEditNavalMissionDescriptiveText", Vic3(MapInteractionManager), Args::Args(&[]), CString),
+    ("GetSelectionEditNavalMissionExtraText", Vic3(MapInteractionManager), Args::Args(&[]), CString),
+    ("Check", Vic3(MilitaryFormation), Args::Args(&[]), void),
+    ("CancelSelectedFleetMissions", Vic3(Province), Args::Args(&[]), Vic3(Command)),
+    ("GetSelectionEditNavalMissionTitle", Vic3(Province), Args::Args(&[]), CString),
+    ("GetSelectionEditNavalMissionTooltip", Vic3(Province), Args::Args(&[]), CString),
+    ("IsSelectionEditingNavalMission", Vic3(Province), Args::Args(&[]), bool),
+    ("ToggleSelectNavalMissionTypeForSeaNode", Vic3(RightClickMenuManager), Args::Args(&[DType(Unknown), DType(Unknown)]), void),
     ("GetMaxConscriptBattalions", Vic3(Country), Args::Args(&[]), int32),
     ("GetNumStationSelectionsCapped", Vic3(MilitaryFormation), Args::Args(&[]), int32),
     ("GetWorldMarketHubTradingStates", Vic3(State), Args::Args(&[]), Unknown),

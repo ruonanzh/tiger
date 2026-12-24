@@ -91,5 +91,177 @@ fn vic3_153_checks_nested_fields_and_quoted_scope_parameters() {
         !repaired.iter().any(|s| s.contains("TARGET") || s.contains("bad_country_scope")),
         "{repaired:?}"
     );
+    write(
+        "common/scripted_effects/message.txt",
+        r#"message_probe = {
+            send_interface_message = {
+                title = probe_title
+                desc = probe_description
+                icon = "gfx/missing_probe.dds"
+                add_decree = missing_probe_decree
+                misspelled_child_effect = yes
+            }
+            send_interface_message = { desc = probe_description }
+            send_interface_message_typo = yes
+        }"#,
+    );
+    write(
+        "common/law_groups/probe.txt",
+        r#"probe = { change_allowed_trigger = {
+            has_any_regional_objective = { region = sr:missing_probe_region }
+            has_regional_objective = { type = missing_probe_objective }
+            days_since_movement_type_defeated = { type = missing_movement value > 3 }
+            every_state_typo = yes
+            any_scope_state = { in_tropics = yes cold_effect > 0.5 }
+        } }"#,
+    );
+    let messages = scan(&root, "1.15.3");
+    for expected in [
+        "missing_probe.dds",
+        "missing_probe_decree",
+        "misspelled_child_effect",
+        "required field `title` missing",
+        "send_interface_message_typo",
+        "missing_probe_region",
+        "required field `region` missing",
+        "every_state_typo",
+    ] {
+        assert!(messages.iter().any(|s| s.contains(expected)), "{expected}: {messages:?}");
+    }
+    for name in [
+        "send_interface_message",
+        "in_tropics",
+        "cold_effect",
+        "has_regional_objective",
+        "has_any_regional_objective",
+        "days_since_movement_type_defeated",
+        "add_decree",
+    ] {
+        assert!(
+            !messages.iter().any(|s| s.contains(&format!("unknown token `{name}`"))),
+            "{messages:?}"
+        );
+    }
+    write(
+        "gui/probe.gui",
+        r#"template valid {
+    visible = "[Not(SeaNodeMovementMarker.GetSeaNode.IsSelectionEditingNavalMission)]"
+    visible = "[BattleParticipant.AccessWarParticipant.GetCountry.IsValid]"
+    visible = "[GreaterThan_float(IntToUnsigned('(int32)1'), '(float)0')]"
+    onclick = "[MilitaryFormation.Check]"
+}"#,
+    );
+    let old = scan(&root, "1.15.1");
+    let new = scan(&root, "1.15.3");
+    for token in ["IsSelectionEditingNavalMission", "AccessWarParticipant"] {
+        assert!(old.iter().any(|s| s.contains(token)), "{old:?}");
+        assert!(!new.iter().any(|s| s.contains(token)), "{new:?}");
+    }
+    assert!(!new.iter().any(|s| s.contains("IntToUnsigned")), "{new:?}");
+    write(
+        "gui/probe.gui",
+        r#"template invalid {
+    visible = "[Country.IsSelectionEditingNavalMission]"
+    visible = "[Country.AccessWarParticipant.GetCountry.IsValid]"
+    visible = "[Country.GetTargetInvolvementTooltipTagIn]"
+    visible = "[Not(IntToUnsigned('(int32)1'))]"
+}"#,
+    );
+    let invalid = scan(&root, "1.15.3");
+    for expected in [
+        "IsSelectionEditingNavalMission cannot follow a Country",
+        "AccessWarParticipant cannot follow a Country",
+        "GetTargetInvolvementTooltipTagIn takes 1",
+        "IntToUnsigned returns float",
+    ] {
+        assert!(invalid.iter().any(|s| s.contains(expected)), "{invalid:?}");
+    }
+    write(
+        "common/scripted_triggers/scopes.txt",
+        r#"scope_probe = {
+            any_country = {
+                any_scope_strait = { any_scope_state = { in_tropics = yes } }
+                any_scope_regional_objective = {
+                    country = { is_player = yes }
+                    region = { any_scope_state = { in_north_hemisphere = yes } }
+                    is_completed = yes
+                    start_date > 1836.1.1
+                }
+                any_scope_culture = { shares_heritage_trait_with_culture = this }
+                any_political_movement = { any_preferred_law = { always = yes } }
+            }
+            any_character = { any_preferred_law = { always = yes } }
+        }"#,
+    );
+    let valid = scan(&root, "1.15.3");
+    for field in [
+        "any_scope_state",
+        "any_preferred_law",
+        "shares_heritage_trait_with_culture",
+        "country",
+        "region",
+        "is_completed",
+        "start_date",
+    ] {
+        assert!(!valid.iter().any(|s| s.starts_with(&format!("`{field}` is for"))), "{valid:?}");
+    }
+    write(
+        "common/scripted_triggers/scopes.txt",
+        r#"scope_probe = {
+            any_country = {
+                any_preferred_law = { always = yes }
+                shares_heritage_trait_with_culture = this
+                is_completed = yes
+            }
+        }"#,
+    );
+    let wrong_scope = scan(&root, "1.15.3");
+    for field in ["any_preferred_law", "shares_heritage_trait_with_culture", "is_completed"] {
+        assert!(
+            wrong_scope.iter().any(|s| s.starts_with(&format!("`{field}` is for"))),
+            "{wrong_scope:?}"
+        );
+    }
+    // Inferred and explicitly configured list types have different provenance.
+    write(
+        "common/scripted_effects/lists.txt",
+        r#"list_probe = {
+            every_country = {
+                add_to_variable_list = { name = people target = this }
+                add_to_variable_list = { name = people target = ruler }
+                add_to_global_variable_list = { name = leaders target = this }
+                add_to_global_variable_list = { name = leaders target = ruler }
+                add_to_variable_list = { name = people target = bogus_scope_probe }
+            }
+        }"#,
+    );
+    let inferred = scan(&root, "1.15.3");
+    for name in ["people", "leaders"] {
+        assert!(
+            inferred.iter().any(|s| s.contains(&format!("{name} was deduced"))),
+            "{inferred:?}"
+        );
+    }
+    let mismatch = "`ruler` produces character but expected country";
+    assert!(!inferred.iter().any(|s| s == mismatch), "{inferred:?}");
+    assert!(inferred.iter().any(|s| s.contains("bogus_scope_probe")), "{inferred:?}");
+    write(
+        "vic3-tiger.conf",
+        "scope_override = { var_list:people = country global_list:leaders = country }",
+    );
+    let config = root.join("vic3-tiger.conf");
+    let mut data = Everything::new(Some(&config), None, None, None, &root, Vec::new()).unwrap();
+    data.set_vic3_game_version(Some("1.15.3"));
+    data.load_all();
+    data.validate_all();
+    let configured = take_reports();
+    assert_eq!(
+        configured
+            .iter()
+            .filter(|(r, _)| r.msg.as_str() == mismatch)
+            .map(|(_, locations)| locations.len())
+            .sum::<usize>(),
+        2
+    );
     fs::remove_dir_all(root).unwrap();
 }

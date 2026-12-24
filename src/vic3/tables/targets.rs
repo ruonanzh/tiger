@@ -54,7 +54,11 @@ const SCOPE_TO_SCOPE: &[(Scopes, &str, Scopes)] = &[
     (Scopes::MilitaryFormation, "commander", Scopes::Character),
     (Scopes::Character, "commander_military_formation", Scopes::MilitaryFormation),
     (Scopes::Province.union(Scopes::State), "controller", Scopes::Country),
-    (Scopes::MilitaryFormation.union(Scopes::Ship), "country", Scopes::Country),
+    (
+        Scopes::MilitaryFormation.union(Scopes::Ship).union(Scopes::AiRegionalObjective),
+        "country",
+        Scopes::Country,
+    ),
     (Scopes::Country, "country_definition", Scopes::CountryDefinition),
     (Scopes::Country, "credit", Scopes::Value),
     (
@@ -331,7 +335,8 @@ const SCOPE_TO_SCOPE: &[(Scopes, &str, Scopes)] = &[
             .union(Scopes::InterestMarker)
             .union(Scopes::Province)
             .union(Scopes::State)
-            .union(Scopes::StateRegion),
+            .union(Scopes::StateRegion)
+            .union(Scopes::AiRegionalObjective),
         "region",
         Scopes::StrategicRegion,
     ),

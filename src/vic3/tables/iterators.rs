@@ -118,7 +118,11 @@ const ITERATOR: &[(Scopes, &str, Scopes)] = &[
     (Scopes::Country, "potential_party", Scopes::Party),
     (Scopes::None, "power_bloc", Scopes::PowerBloc),
     (Scopes::PowerBloc, "power_bloc_member", Scopes::Country),
-    (Scopes::InterestGroup, "preferred_law", Scopes::Law),
+    (
+        Scopes::InterestGroup.union(Scopes::Character).union(Scopes::PoliticalMovement),
+        "preferred_law",
+        Scopes::Law,
+    ),
     (Scopes::Country.union(Scopes::CountryDefinition), "primary_culture", Scopes::Culture),
     // TODO: verify. The docs have State and Province reversed.
     (Scopes::State, "province", Scopes::Province),
@@ -207,6 +211,7 @@ const ITERATOR: &[(Scopes, &str, Scopes)] = &[
             .union(Scopes::Front)
             .union(Scopes::StateRegion)
             .union(Scopes::StrategicRegion)
+            .union(Scopes::Strait)
             .union(Scopes::Theater),
         "scope_state",
         Scopes::State,

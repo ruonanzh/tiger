@@ -82,6 +82,14 @@ pub static PROMOTES_MAP: LazyLock<TigerHashMap<&'static str, Vec<(Datatype, Args
 
 type FunctionsMap = TigerHashMap<&'static str, Vec<(Datatype, Args, Datatype)>>;
 
+pub static PROMOTES_MAP_1_15_2: LazyLock<FunctionsMap> = LazyLock::new(|| {
+    let mut map = PROMOTES_MAP.clone();
+    for &(name, from, args, to) in PROMOTES_VIC3_1_15_2 {
+        map.entry(name).or_default().push((from, args, to));
+    }
+    map
+});
+
 pub static FUNCTIONS_MAP: LazyLock<FunctionsMap> = LazyLock::new(|| functions_map(&[]));
 
 pub static FUNCTIONS_MAP_1_15_2: LazyLock<FunctionsMap> =
@@ -113,6 +121,7 @@ pub static LOWERCASE_DATATYPE_SET_1_15_2: LazyLock<TigerHashSet<CaseInsensitiveS
         GLOBAL_FUNCTIONS_VIC3_1_15_2
             .iter()
             .map(|&(name, _, _)| CaseInsensitiveStr(name))
+            .chain(PROMOTES_VIC3_1_15_2.iter().map(|&(name, _, _, _)| CaseInsensitiveStr(name)))
             .chain(FUNCTIONS_VIC3_1_15_2.iter().map(|&(name, _, _, _)| CaseInsensitiveStr(name)))
             .collect()
     });

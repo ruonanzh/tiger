@@ -272,7 +272,7 @@ pub fn validate_datatypes(
         let lookup_gf = lookup_global_function(code.name.as_str(), data);
         let lookup_gp = lookup_global_promote(code.name.as_str(), data);
         let lookup_f = lookup_function(code.name.as_str(), curtype, data);
-        let lookup_p = lookup_promote(code.name.as_str(), curtype);
+        let lookup_p = lookup_promote(code.name.as_str(), curtype, data);
 
         let gf_found = lookup_gf.is_some();
         let gp_found = lookup_gp.is_some();
@@ -307,7 +307,7 @@ pub fn validate_datatypes(
                     if Game::is_vic3() && matches!(curtype, Datatype::Scope | Datatype::TopScope) {
                         let lookup = |name, datatype| {
                             if is_promote {
-                                lookup_promote(name, datatype)
+                                lookup_promote(name, datatype, data)
                             } else {
                                 lookup_function(name, datatype, data)
                             }
@@ -987,10 +987,18 @@ fn lookup_promote_or_function(ltype: Datatype, vec: &[(Datatype, Args, Datatype)
     }
 }
 
-fn lookup_promote(lookup_name: &str, ltype: Datatype) -> LookupResult {
+fn lookup_promote(
+    lookup_name: &str,
+    ltype: Datatype,
+    #[cfg_attr(not(feature = "vic3"), allow(unused_variables))] data: &Everything,
+) -> LookupResult {
     let promotes_map = match Game::game() {
         #[cfg(feature = "ck3")]
         Game::Ck3 => &crate::ck3::tables::datafunctions::PROMOTES_MAP,
+        #[cfg(feature = "vic3")]
+        Game::Vic3 if data.vic3_at_least_1_15_2() => {
+            &crate::vic3::tables::datafunctions::PROMOTES_MAP_1_15_2
+        }
         #[cfg(feature = "vic3")]
         Game::Vic3 => &crate::vic3::tables::datafunctions::PROMOTES_MAP,
         #[cfg(feature = "imperator")]

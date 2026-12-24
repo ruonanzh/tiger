@@ -31,6 +31,16 @@ impl VariableScopes {
         self.scopes.read_sync(name, |_, (s, _)| *s).unwrap_or(Scopes::all())
     }
 
+    /// In Vic3 an earlier inferred value cannot constrain a later assignment.
+    /// Check the expression itself and let expect() report the inferred conflict.
+    pub fn assignment_scopes(&self, name: &str) -> Scopes {
+        if Game::is_vic3() && !self.is_configured(name) {
+            Scopes::all()
+        } else {
+            self.scopes(name)
+        }
+    }
+
     pub fn is_configured(&self, name: &str) -> bool {
         self.scopes.read_sync(name, |_, (_, configured)| *configured).unwrap_or(false)
     }

@@ -1402,6 +1402,14 @@ fn match_trigger_bv(
                 if let Some(value) = bv.expect_value() {
                     sc.expect_list(value, data);
                 }
+            } else if name.is("has_tags") {
+                #[cfg(feature = "vic3")]
+                if let Some(block) = bv.expect_block() {
+                    let mut vd = Validator::new(block, data);
+                    for tag in vd.values() {
+                        validate_identifier(tag, "container tag", Severity::Error);
+                    }
+                }
             } else if name.is("is_researching_technology") {
                 #[cfg(feature = "vic3")]
                 if let Some(value) = bv.expect_value()

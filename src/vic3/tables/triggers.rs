@@ -32,10 +32,45 @@ static TRIGGER_MAP: LazyLock<TigerHashMap<&'static str, (Scopes, Trigger)>> = La
     hash
 });
 
+const REGIONAL_OBJECTIVE: Trigger = Block(&[
+    ("region", Scope(Scopes::StrategicRegion)),
+    ("?type", Scope(Scopes::AiRegionalObjectiveType)),
+]);
+
 /// LAST UPDATED VIC3 VERSION 1.12.2
 /// See `triggers.log` from the game data dumps
 /// A key ends with '(' if it is the version that takes a parenthesized argument in script.
 const TRIGGER: &[(Scopes, &str, Trigger)] = &[
+    (Scopes::State, "cold_effect", CompareValue),
+    (Scopes::State, "in_north_hemisphere", Boolean),
+    (Scopes::State, "in_south_hemisphere", Boolean),
+    (Scopes::State, "in_tropics", Boolean),
+    (Scopes::AiRegionalObjective, "conclusion_date", CompareDate),
+    (Scopes::AiRegionalObjective, "start_date", CompareDate),
+    (Scopes::AiRegionalObjective, "is_completed", Boolean),
+    (Scopes::AiRegionalObjective, "is_failed", Boolean),
+    (Scopes::None, "container_exists", Identifier("container name")),
+    (Scopes::Container, "has_any_tags", Boolean),
+    (Scopes::Container, "has_name", Boolean),
+    (Scopes::Container, "has_parent", Boolean),
+    (Scopes::Container, "has_tags", Special),
+    (Scopes::Country, "has_regional_objective", REGIONAL_OBJECTIVE),
+    (Scopes::Country, "has_any_regional_objective", REGIONAL_OBJECTIVE),
+    (
+        Scopes::Country,
+        "days_since_movement_type_defeated",
+        Block(&[
+            ("type", ScopeOrItem(Scopes::PoliticalMovementType, Item::PoliticalMovement)),
+            ("?culture", ScopeOrItem(Scopes::Culture, Item::Culture)),
+            ("?religion", ScopeOrItem(Scopes::Religion, Item::Religion)),
+            ("value", CompareValue),
+        ]),
+    ),
+    (
+        Scopes::Building,
+        "num_building_assets_of_type",
+        Block(&[("type", Item(Item::BuildingType)), ("value", CompareValue)]),
+    ),
     (Scopes::None, "active_lens", UncheckedTodo), // no examples in vanilla
     (Scopes::None, "active_lens_option", UncheckedTodo), // no examples in vanilla
     // TODO: warn if this is in an any_ iterator and not at the end
@@ -56,8 +91,6 @@ const TRIGGER: &[(Scopes, &str, Trigger)] = &[
             ("value", CompareChoiceOrNumber(APPROVALS)),
         ]),
     ),
-    (Scopes::Country, "additional_war_exhaustion", CompareValue),
-    (Scopes::Country, "additional_war_exhaustion", CompareValue),
     (Scopes::None, "and", Control),
     (Scopes::None, "any_false", Control),
     (Scopes::PoliticalLobby, "appeasement", CompareValue),
@@ -967,7 +1000,7 @@ const TRIGGER: &[(Scopes, &str, Trigger)] = &[
     (Scopes::None, "is_game_paused", Boolean),
     (Scopes::None, "is_gamestate_tutorial_active", Boolean),
     (
-        Scopes::TreatyOptions.union(Scopes::TreatyArticleOptions),
+        Scopes::TreatyArticle.union(Scopes::TreatyArticleOptions),
         "is_giftable_to",
         Scope(Scopes::Country),
     ),
@@ -1806,7 +1839,6 @@ const TRIGGER: &[(Scopes, &str, Trigger)] = &[
     (Scopes::Religion, "shares_heritage_trait_group_with_state_religion", Scope(Scopes::Country)),
     (Scopes::Culture, "shares_heritage_trait_with_any_primary_culture", Scope(Scopes::Country)),
     (Scopes::Culture, "shares_heritage_trait_with_culture", Scope(Scopes::Culture)),
-    (Scopes::Religion, "shares_heritage_trait_with_culture", Scope(Scopes::Religion)),
     (Scopes::Religion, "shares_heritage_trait_with_religion", Scope(Scopes::Religion)),
     (Scopes::Religion, "shares_heritage_trait_with_state_religion", Scope(Scopes::Country)),
     (
@@ -2191,6 +2223,7 @@ const TRIGGER_COMPLEX: &[(Scopes, &str, ArgumentValue, Scopes)] = {
             Scopes::Value,
         ),
         (Scopes::Country, "enemy_contested_wargoals", Scope(Scopes::War), Scopes::Value),
+        (Scopes::Country, "enemy_side_occupation", Scope(Scopes::War), Scopes::Value),
         (
             Scopes::MilitaryFormation,
             "formation_army_unit_type_fraction",

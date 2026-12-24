@@ -28,18 +28,20 @@ fn replace_paths_hides_only_earlier_files_in_explicit_directories() {
     write(&game, "game/events/titanic_events.txt", &event("base_root"));
     write(&game, "game/events/law_events/laws.txt", &event("base_nested"));
     write(&mod_dir, "events/law_events/other.txt", &event("from_mod"));
+    write(&game, "game/events/shadow.txt", &event("hidden_by_file"));
+    write(&mod_dir, "events/shadow.txt", &event("visible_in_mod"));
     let checks = "common/on_actions/references.txt";
     write(
         &mod_dir,
         checks,
-        "\u{feff}check_refs = {\n events = {\n base_root.1\n base_nested.1\n from_mod.1\n always_absent.1\n }\n}\n",
+        "\u{feff}check_refs = {\n events = {\n base_root.1\n base_nested.1\n from_mod.1\n always_absent.1\n hidden_by_file.1\n visible_in_mod.1\n }\n}\n",
     );
     for (paths, expected) in [
-        (vec![], vec![6]),
-        (vec!["events"], vec![3, 6]),
-        (vec!["events", "events/law_events"], vec![3, 4, 6]),
-        (vec!["events/law_events"], vec![4, 6]),
-        (vec![], vec![6]),
+        (vec![], vec![6, 7]),
+        (vec!["events"], vec![3, 6, 7]),
+        (vec!["events", "events/law_events"], vec![3, 4, 6, 7]),
+        (vec!["events/law_events"], vec![4, 6, 7]),
+        (vec![], vec![6, 7]),
     ] {
         let metadata =
             json!({"name": "Replacement test", "game_custom_data": {"replace_paths": paths}});

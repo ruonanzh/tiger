@@ -573,6 +573,46 @@ pub fn validate_create_character(
     vd.field_item("commander_rank", Item::CommanderRank);
 }
 
+pub fn validate_interface_message(
+    key: &Token,
+    block: &Block,
+    data: &Everything,
+    sc: &mut ScopeContext,
+    mut vd: Validator,
+    tooltipped: Tooltipped,
+    special_tokens: &mut crate::special_tokens::SpecialTokens,
+) -> bool {
+    vd.req_field("title");
+    vd.field_localization("title", sc);
+    vd.field_localization("desc", sc);
+    vd.field_item("icon", Item::File);
+    // All remaining fields are effects executed in the caller's scope.
+    crate::effect::validate_effect_internal(
+        &crate::lowercase::Lowercase::new(key.as_str()),
+        crate::validate::ListType::None,
+        block,
+        data,
+        sc,
+        &mut vd,
+        tooltipped,
+        special_tokens,
+    )
+}
+
+pub fn validate_container_name(
+    _key: &Token,
+    bv: &BV,
+    data: &Everything,
+    sc: &mut ScopeContext,
+    _tooltipped: Tooltipped,
+) {
+    if let Some(token) = bv.expect_value()
+        && token.as_str().contains(['.', ':'])
+    {
+        validate_target(token, data, sc, Scopes::Flag);
+    }
+}
+
 pub fn validate_create_container(
     _key: &Token,
     _block: &Block,

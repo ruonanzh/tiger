@@ -383,7 +383,7 @@
     ("IntToFixedPoint", Args::Args(&[DType(int32)]), CFixedPoint),
     ("IntToFloat", Args::Args(&[DType(int32)]), float),
     ("IntToFrameIndex", Args::Args(&[DType(int32)]), int32),
-    ("IntToUnsigned", Args::Args(&[DType(int32)]), uint32),
+    ("IntToUnsigned", Args::Args(&[DType(int32)]), float),
     ("IsCameraRestrictionsEnabled", Args::Args(&[]), bool),
     ("IsCurrentProductionMethod", Args::Args(&[DType(Vic3(ProductionMethod))]), bool),
     ("IsDataModelEmpty", Args::Args(&[DType(Unknown)]), bool),
