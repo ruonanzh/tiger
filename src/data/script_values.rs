@@ -5,8 +5,10 @@ use crate::block::{BV, Block};
 use crate::context::ScopeContext;
 use crate::everything::Everything;
 use crate::fileset::{FileEntry, FileHandler};
+use crate::game::Game;
 use crate::helpers::{
-    BANNED_NAMES, PrefixShould, TigerHashMap, dup_error, exact_dup_error, item_prefix_should,
+    BANNED_NAMES, PrefixShould, ScriptStubFiles, TigerHashMap, exact_dup_error, item_prefix_should,
+    report_duplicate,
 };
 use crate::item::Item;
 use crate::parse::ParserMemory;
@@ -19,6 +21,7 @@ use crate::variables::Variables;
 
 #[derive(Debug, Default)]
 pub struct ScriptValues {
+    stubs: ScriptStubFiles,
     scope_overrides: TigerHashMap<&'static str, Scopes>,
     script_values: TigerHashMap<&'static str, ScriptValue>,
 }
@@ -31,16 +34,26 @@ impl ScriptValues {
             if other.bv.equivalent(bv) {
                 exact_dup_error(key, &other.key, "script value");
             } else {
-                dup_error(key, &other.key, "script value");
+                let stub = bv.get_block().is_some_and(|block| {
+                    self.stubs.is_override(Item::ScriptValue, key, &other.key, block)
+                });
+                report_duplicate(key, &other.key, "script value", stub);
             }
         }
         if BANNED_NAMES.contains(&key.as_str()) {
             let msg = "scriptedvalue has the same name as an important builtin";
             err(ErrorKey::NameConflict).strong().msg(msg).loc(key).push();
         } else {
-            match item_prefix_should(Item::ScriptValue, key, |key| {
-                self.script_values.get(key).map(|entry| &entry.key)
-            }) {
+            // CK3 has no injection prefixes. The block-aware check above has
+            // already classified the duplicate, including exact redefinitions.
+            let action = if Game::is_ck3() {
+                PrefixShould::Insert(key.clone())
+            } else {
+                item_prefix_should(Item::ScriptValue, key, |key| {
+                    self.script_values.get(key).map(|entry| &entry.key)
+                })
+            };
+            match action {
                 PrefixShould::Insert(name) => {
                     let scope_override = self.scope_overrides.get(name.as_str()).copied();
                     self.script_values
@@ -145,6 +158,7 @@ impl FileHandler<Block> for ScriptValues {
     }
 
     fn handle_file(&mut self, _entry: &FileEntry, block: Block) {
+        self.stubs.record(Item::ScriptValue, &block);
         for (key, bv) in block.iter_assignments_and_definitions_warn() {
             self.load_item(key, bv);
         }

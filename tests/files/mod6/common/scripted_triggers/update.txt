@@ -1,0 +1,2 @@
+eligible_a = { always = yes }
+eligible_b = { is_adult = yes }

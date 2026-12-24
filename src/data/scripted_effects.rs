@@ -8,7 +8,9 @@ use crate::everything::Everything;
 use crate::fileset::{FileEntry, FileHandler};
 #[cfg(feature = "hoi4")]
 use crate::game::Game;
-use crate::helpers::{BANNED_NAMES, TigerHashMap, limited_item_prefix_should_insert};
+use crate::helpers::{
+    BANNED_NAMES, ScriptStubFiles, TigerHashMap, limited_item_prefix_should_insert,
+};
 use crate::item::Item;
 use crate::lowercase::Lowercase;
 use crate::macros::{MACRO_MAP, MacroCache};
@@ -25,6 +27,7 @@ use crate::variables::Variables;
 
 #[derive(Debug, Default)]
 pub struct Effects {
+    stubs: ScriptStubFiles,
     scope_overrides: TigerHashMap<&'static str, Scopes>,
     effects: TigerHashMap<&'static str, Effect>,
 }
@@ -34,11 +37,12 @@ impl Effects {
         if BANNED_NAMES.contains(&key.as_str()) {
             let msg = "scripted effect has the same name as an important builtin";
             err(ErrorKey::NameConflict).strong().msg(msg).loc(key).push();
-        } else if let Some(name) =
-            limited_item_prefix_should_insert(Item::ScriptedEffect, key, |key| {
-                self.effects.get(key).map(|entry| &entry.key)
-            })
-        {
+        } else if let Some(name) = limited_item_prefix_should_insert(
+            Item::ScriptedEffect,
+            key,
+            Some((&self.stubs, &block)),
+            |key| self.effects.get(key).map(|entry| &entry.key),
+        ) {
             let scope_override = self.scope_overrides.get(name.as_str()).copied();
             if block.source.is_some() {
                 MACRO_MAP.insert_or_get_loc(name.loc);
@@ -111,6 +115,7 @@ impl FileHandler<Block> for Effects {
     }
 
     fn handle_file(&mut self, _entry: &FileEntry, mut block: Block) {
+        self.stubs.record(Item::ScriptedEffect, &block);
         for (key, block) in block.drain_definitions_warn() {
             self.load_item(key, block);
         }

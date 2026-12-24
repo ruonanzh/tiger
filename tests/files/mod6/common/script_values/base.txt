@@ -1,0 +1,2 @@
+score_a = { value = 0 }
+score_b = { value = 0 }

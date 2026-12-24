@@ -1,0 +1,2 @@
+change_a = { add_gold = 2 }
+change_c = { add_gold = 1 }

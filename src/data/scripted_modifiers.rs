@@ -28,7 +28,7 @@ impl ScriptedModifiers {
             let msg = "scripted modifier has the same name as an important builtin";
             err(ErrorKey::NameConflict).strong().msg(msg).loc(key).push();
         } else if let Some(name) =
-            limited_item_prefix_should_insert(Item::ScriptedModifier, key, |key| {
+            limited_item_prefix_should_insert(Item::ScriptedModifier, key, None, |key| {
                 // TODO: here and in triggers and effects, get rid of the clone somehow.
                 self.scripted_modifiers.get(key).map(|entry| &entry.key)
             })

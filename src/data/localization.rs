@@ -863,6 +863,21 @@ impl FileHandler<(Language, Vec<LocaEntry>)> for Localization {
         None
     }
 
+    fn order_files(&self, files: &mut [(FileEntry, (Language, Vec<LocaEntry>))]) {
+        if Game::is_ck3() {
+            // Keep ordinary duplicate checks independent of where a language sorts
+            // relative to "replace". Preserve lexical order within each layer.
+            files.sort_by_key(|(entry, _)| {
+                let path = entry.path();
+                if path.starts_with("localization/replace") {
+                    2
+                } else {
+                    u8::from(is_replace_path(path))
+                }
+            });
+        }
+    }
+
     fn handle_file(&mut self, entry: &FileEntry, loaded: (Language, Vec<LocaEntry>)) {
         let (filelang, vec) = loaded;
         let hash = &mut self.locas[filelang];

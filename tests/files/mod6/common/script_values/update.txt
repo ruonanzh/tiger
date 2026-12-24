@@ -1,0 +1,6 @@
+score_a = { value = 0 add = 1 }
+mixed_score = { value = 7 }
+real_score = { value = 5 }
+solo_score = { value = 8 }
+same_file = { value = 0 }
+same_file = { value = 3 }

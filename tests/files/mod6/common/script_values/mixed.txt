@@ -1,0 +1,2 @@
+mixed_score = { value = 0 }
+real_score = { value = 4 }

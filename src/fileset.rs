@@ -198,8 +198,10 @@ pub trait FileHandler<T: Send>: Sync + Send {
     /// is single-threaded, try to do the heavy work in this function.
     fn load_file(&self, entry: &FileEntry, parser: &ParserMemory) -> Option<T>;
 
-    /// This is called for each matching file in turn, in lexical order.
-    /// That's the order in which the CK3 game engine loads them too.
+    /// Most handlers use lexical order. Some file types have explicit override directories.
+    fn order_files(&self, _files: &mut [(FileEntry, T)]) {}
+
+    /// This is called for each matching file in turn, after ordering.
     fn handle_file(&mut self, entry: &FileEntry, loaded: T);
 
     /// This is called after all files have been handled.
@@ -583,9 +585,10 @@ impl Fileset {
             handler.config(config);
         }
         let subpath = handler.subpath();
-        let entries = self.filter_map_under(&subpath, |entry| {
+        let mut entries = self.filter_map_under(&subpath, |entry| {
             handler.load_file(entry, parser).map(|loaded| (entry.clone(), loaded))
         });
+        handler.order_files(&mut entries);
         for (entry, loaded) in entries {
             handler.handle_file(&entry, loaded);
         }

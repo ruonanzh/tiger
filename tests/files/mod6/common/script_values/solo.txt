@@ -1,0 +1,1 @@
+solo_score = { value = 0 }

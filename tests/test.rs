@@ -350,6 +350,43 @@ fn test_faith_filter_value_path() {
 }
 
 #[test]
+fn test_ck3_override_and_indent_diagnostics() {
+    let reports = check_mod_helper("mod6");
+    let check = |file: &str, msg: &str, severity: Severity, lines: &[u32]| {
+        let mut found = Vec::new();
+        for (report, occurrences) in &reports {
+            if report.msg.contains(msg) {
+                for p in occurrences {
+                    if p[0].loc.pathname() == file {
+                        assert_eq!(report.severity, severity, "{file} {msg}");
+                        found.push(p[0].loc.line);
+                    }
+                }
+            }
+        }
+        found.sort_unstable();
+        assert_eq!(found, lines, "{file} {msg}");
+    };
+    for lang in ["english", "russian"] {
+        let file = |prefix: &str| format!("localization/{lang}/{prefix}_l_{lang}.yml");
+        check(&file("a"), "redefined", Severity::Warning, &[]);
+        // Even when a replacement exists, two conflicting ordinary entries still warn.
+        check(&file("b"), "redefined", Severity::Warning, &[2, 3]);
+    }
+    check("common/script_values/base.txt", "redefined", Severity::Tips, &[1]);
+    check("common/script_values/mixed.txt", "redefined", Severity::Warning, &[1, 2]);
+    check("common/script_values/solo.txt", "redefined", Severity::Warning, &[1]);
+    check("common/script_values/update.txt", "redefined", Severity::Warning, &[5]);
+    check("common/scripted_triggers/base.txt", "redefined", Severity::Tips, &[1, 2]);
+    check("common/scripted_triggers/update.txt", "redefined", Severity::Warning, &[1]);
+    check("common/scripted_effects/base.txt", "redefined", Severity::Tips, &[1]);
+    check("common/scripted_effects/third.txt", "redefined", Severity::Warning, &[1]);
+    check("gui/indent.gui", "possible brace error", Severity::Tips, &[3]);
+    check("common/script_values/indent.txt", "possible brace error", Severity::Warning, &[3]);
+    check("gui/broken.gui", "opening { was never closed", Severity::Error, &[1]);
+}
+
+#[test]
 fn test_duplicate_item_origin() {
     let mut reports = check_mod_helper("mod4");
 

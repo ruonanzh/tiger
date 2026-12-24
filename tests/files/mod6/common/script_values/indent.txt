@@ -1,0 +1,4 @@
+score_nested = {
+    add = { value = 1
+}
+}

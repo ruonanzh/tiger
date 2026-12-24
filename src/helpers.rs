@@ -5,6 +5,8 @@ use bimap::BiHashMap;
 use std::fmt::{Display, Formatter};
 use std::str::FromStr;
 
+use crate::block::{BV, Block, BlockItem, Comparator, Eq as BlockEq, Field};
+use crate::fileset::FileKind;
 use crate::game::Game;
 use crate::item::Item;
 #[cfg(any(feature = "vic3", feature = "eu5"))]
@@ -47,7 +49,13 @@ pub enum AllowInject {
 /// Call sites that keep the earlier definition and drop the later one use [`dup_error_discarded`],
 /// because there the dropped definition is the problem.
 pub fn dup_error(key: &Token, other: &Token, id: &str) {
-    let report = if key.loc.kind.counts_as_vanilla() == other.loc.kind.counts_as_vanilla() {
+    report_duplicate(key, other, id, false);
+}
+
+pub(crate) fn report_duplicate(key: &Token, other: &Token, id: &str, stub_override: bool) {
+    let report = if !stub_override
+        && key.loc.kind.counts_as_vanilla() == other.loc.kind.counts_as_vanilla()
+    {
         warn(ErrorKey::DuplicateItem)
     } else {
         tips(ErrorKey::DuplicateItem)
@@ -281,11 +289,59 @@ pub fn camel_case_to_separated_words(s: &str) -> String {
     temp_s
 }
 
+/// A single zero or false can be intentional logic. Only recognize entire files
+/// of distinct, inert script definitions, and keep the override visible as a tip.
+#[derive(Debug, Default)]
+pub(crate) struct ScriptStubFiles(TigerHashSet<&'static std::path::Path>);
+
+impl ScriptStubFiles {
+    fn stub(item: Item, block: &Block) -> bool {
+        if block.source.is_some() || block.tag.is_some() {
+            return false;
+        }
+        match block.iter_items().as_slice() {
+            [] => item == Item::ScriptedEffect,
+            [BlockItem::Field(Field(k, Comparator::Equals(BlockEq::Single), BV::Value(v)))] => {
+                match item {
+                    Item::ScriptedTrigger => k.is("always") && v.is("no"),
+                    Item::ScriptValue => k.is("value") && v.is("0"),
+                    _ => false,
+                }
+            }
+            _ => false,
+        }
+    }
+
+    pub(crate) fn record(&mut self, item: Item, file: &Block) {
+        if !Game::is_ck3() || file.loc.kind != FileKind::Mod || file.num_items() < 2 {
+            return;
+        }
+        let mut names = TigerHashSet::default();
+        if file.iter_items().all(|entry| {
+            matches!(entry, BlockItem::Field(Field(key, Comparator::Equals(BlockEq::Single), BV::Block(b)))
+                if Self::stub(item, b) && names.insert(key.as_str()))
+        }) {
+            self.0.insert(file.loc.pathname());
+        }
+    }
+
+    pub(crate) fn is_override(&self, item: Item, key: &Token, old: &Token, block: &Block) -> bool {
+        !self.0.is_empty()
+            && key.loc.kind == FileKind::Mod
+            && old.loc.kind == FileKind::Mod
+            && !key.loc.same_file(old.loc)
+            && self.0.contains(old.loc.pathname())
+            && block.num_items() > 0
+            && !Self::stub(item, block)
+    }
+}
+
 /// Used for scripted triggers, effects, and modifiers. Handles the `REPLACE:` etc prefixes, and
 /// returns the name to insert under iff the new item should be inserted.
-pub fn limited_item_prefix_should_insert<'a, 'b, F>(
+pub(crate) fn limited_item_prefix_should_insert<'a, 'b, F>(
     itype: Item,
     key: Token,
+    stubs: Option<(&ScriptStubFiles, &Block)>,
     get_other: F,
 ) -> Option<Token>
 where
@@ -331,7 +387,9 @@ where
         if let Some(other) = get_other(key.as_str())
             && other.loc.kind >= key.loc.kind
         {
-            dup_error(&key, other, &itype.to_string());
+            let stub =
+                stubs.is_some_and(|(files, block)| files.is_override(itype, &key, other, block));
+            report_duplicate(&key, other, &itype.to_string(), stub);
         }
         return Some(key);
     }

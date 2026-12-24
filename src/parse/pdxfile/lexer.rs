@@ -7,7 +7,7 @@ use crate::block::Eq::Single;
 use crate::game::Game;
 use crate::parse::ignore::{IgnoreFilter, IgnoreSize, parse_comment};
 use crate::parse::pdxfile::{CharExt, Cob};
-use crate::report::{ErrorKey, err, register_ignore_filter, untidy, warn};
+use crate::report::{ErrorKey, err, register_ignore_filter, tips, untidy, warn};
 use crate::token::{Loc, Token};
 
 /// ^Z is by convention an end-of-text marker, and the game engine treats it as such.
@@ -606,12 +606,14 @@ impl Iterator for Lexer<'_> {
                     if self.loc.column == 1 && self.brace_depth > 0 {
                         let msg = "possible brace error";
                         let info = "This closing brace is at the start of the line but does not close a top-level block.";
-                        warn(ErrorKey::BracePlacement)
-                            .weak()
-                            .msg(msg)
-                            .info(info)
-                            .loc(self.loc)
-                            .push();
+                        let report = if Game::is_ck3()
+                            && self.loc.pathname().extension().is_some_and(|ext| ext == "gui")
+                        {
+                            tips(ErrorKey::BracePlacement)
+                        } else {
+                            warn(ErrorKey::BracePlacement)
+                        };
+                        report.weak().msg(msg).info(info).loc(self.loc).push();
                     }
                     let token = Token::from_static_str("}", self.loc);
                     self.consume();
