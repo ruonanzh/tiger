@@ -54,6 +54,7 @@ pub enum ErrorKey {
     Datafunctions,
     Removed,
     FieldMissing,
+    JournalActivationDescription,
     UnknownField,
     TitleTier,
     Colors,

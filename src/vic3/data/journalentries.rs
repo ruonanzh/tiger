@@ -8,7 +8,7 @@ use crate::desc::validate_desc;
 use crate::everything::Everything;
 use crate::game::GameFlags;
 use crate::item::{Item, ItemLoader};
-use crate::report::{ErrorKey, Severity, err};
+use crate::report::{ErrorKey, Severity, err, tips, warn};
 use crate::scopes::Scopes;
 use crate::script_value::validate_script_value;
 use crate::token::Token;
@@ -27,11 +27,55 @@ impl JournalEntry {
     pub fn add(db: &mut Db, key: Token, block: Block) {
         db.add(Item::JournalEntry, key, block, Box::new(Self {}));
     }
+
+    // Check the effective entry after database replacements and injections.
+    fn validate_1153(key: &Token, block: &Block, vd: &mut Validator) {
+        // Keep the existing checks inside these blocks, including scope diagnostics.
+        for field in
+            ["complete", "on_complete", "fail", "on_fail", "invalid", "on_invalid", "on_timeout"]
+        {
+            vd.replaced_field(field, "an `outcome` block in journal entries");
+        }
+
+        if block.field_value_is("transferable", "yes")
+            && let Some(BV::Block(trigger)) = block.get_field("is_shown_when_inactive")
+            && trigger.num_items() != 0
+            && let Some(transfer) = block.get_key("transferable")
+            && let Some(shown) = block.get_key("is_shown_when_inactive")
+        {
+            // An injection can introduce either half of this conflict.
+            let (primary, other) = if shown.loc.kind > transfer.loc.kind {
+                (shown, transfer)
+            } else {
+                (transfer, shown)
+            };
+            warn(ErrorKey::Validation)
+                .msg("a nonempty `is_shown_when_inactive` makes the game remove `transferable = yes`")
+                .loc(primary)
+                .loc_msg(other, "conflicting field")
+                .push();
+        }
+
+        // Malformed scalar values already get a structure diagnostic.
+        match block.get_field("activation_description") {
+            Some(BV::Value(_)) => return,
+            Some(BV::Block(desc)) if desc.num_items() != 0 => return,
+            _ => (),
+        }
+        tips(ErrorKey::JournalActivationDescription)
+            .msg("journal entry has a missing or empty `activation_description` trigger")
+            .loc(block.get_key("activation_description").unwrap_or(key))
+            .push();
+    }
 }
 
 impl DbKind for JournalEntry {
     fn validate(&self, key: &Token, block: &Block, data: &Everything) {
         let mut vd = Validator::new(block, data);
+
+        if data.vic3_at_least_1_15_3() {
+            Self::validate_1153(key, block, &mut vd);
+        }
 
         data.verify_exists(Item::Localization, key);
         let loca = format!("{key}_reason");
