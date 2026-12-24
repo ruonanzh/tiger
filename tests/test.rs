@@ -404,6 +404,25 @@ fn test_scripted_gui_scope_none() {
 }
 
 #[test]
+fn test_script_value_branch_guards() {
+    let reports = check_mod_helper("mod4");
+    let file = "common/script_values/branch_guards.txt";
+    let mut lines = Vec::new();
+    for (report, occurrences) in reports {
+        if report.msg.contains("does not change the script value") {
+            for pointers in occurrences {
+                if pointers[0].loc.pathname() == file {
+                    lines.push(pointers[0].loc.line);
+                }
+            }
+        }
+    }
+    lines.sort_unstable();
+    // Standalone, terminal, wholly empty, unrelated, missing limit and nested cases.
+    assert_eq!(lines, [11, 15, 18, 19, 20, 23, 28, 32]);
+}
+
+#[test]
 fn test_old_target_filter_wording() {
     let mut reports = check_mod_helper("mod4");
 

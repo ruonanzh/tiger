@@ -53,8 +53,16 @@ fn validate_inner(
     let mut saved_value = false;
 
     validate_ifelse_sequence(block, "if", "else_if", "else");
+    // A limit-only branch can prevent later branches from changing the value.
+    // Delay its diagnostic until we know whether this chain has such a branch.
+    let mut guards = Vec::new();
     vd.set_allow_questionmark_equals(true);
     vd.unknown_fields_cmp(|token, cmp, bv| {
+        if !guards.is_empty()
+            && ((!token.is("else_if") && !token.is("else")) || bv.get_block().is_none())
+        {
+            report_unused_guards(&mut guards);
+        }
         if token.is("save_temporary_scope_as") {
             // save_temporary_scope_as is now allowed in script values
             if let Some(name) = bv.expect_value() {
@@ -147,13 +155,24 @@ fn validate_inner(
             have_value = TriBool::True;
         } else if token.is("if") || token.is("else_if") {
             if let Some(block) = bv.expect_block() {
-                validate_if(token, block, data, sc, check_desc);
+                if validate_if(block, data, sc, check_desc) {
+                    guards.clear();
+                } else if block.num_items() == 1
+                    && block.get_field_block("limit").is_some_and(|limit| limit.num_items() > 0)
+                {
+                    guards.push(token.clone());
+                } else {
+                    report_unchanged_branch(token);
+                }
                 made_changes = true;
             }
             have_value = TriBool::Maybe;
         } else if token.is("else") {
             if let Some(block) = bv.expect_block() {
-                validate_else(token, block, data, sc, check_desc);
+                if validate_else(token, block, data, sc, check_desc) {
+                    guards.clear();
+                }
+                report_unused_guards(&mut guards);
                 made_changes = true;
             }
             have_value = TriBool::Maybe;
@@ -218,6 +237,7 @@ fn validate_inner(
             sc.close();
         }
     });
+    report_unused_guards(&mut guards);
     made_changes
 }
 
@@ -277,15 +297,20 @@ fn validate_minmax_range(
     });
 }
 
+fn report_unchanged_branch(key: &Token) {
+    let msg = format!("this `{key}` does not change the script value");
+    err(ErrorKey::Logic).weak().msg(msg).loc(key).push();
+}
+
+fn report_unused_guards(guards: &mut Vec<Token>) {
+    for key in guards.drain(..) {
+        report_unchanged_branch(&key);
+    }
+}
+
 /// Validate `if` or `else_if` blocks that are part of a script value.
 /// Checks the `limit` field and then relies on `validate_inner` for the heavy lifting.
-fn validate_if(
-    key: &Token,
-    block: &Block,
-    data: &Everything,
-    sc: &mut ScopeContext,
-    check_desc: bool,
-) {
+fn validate_if(block: &Block, data: &Everything, sc: &mut ScopeContext, check_desc: bool) -> bool {
     let mut side_effects = false;
     let mut vd = Validator::new(block, data);
     vd.req_field_warn("limit");
@@ -294,12 +319,7 @@ fn validate_if(
     });
     side_effects |= validate_inner(vd, block, data, sc, TriBool::Maybe, check_desc);
 
-    if !side_effects {
-        let msg = format!("this `{key}` does not change the script value");
-        // weak because in an if-if_else sequence you might want some that deliberately do nothing
-        // TODO: make this smarter so that it does not warn if followed by an else or else_if
-        err(ErrorKey::Logic).weak().msg(msg).loc(key).push();
-    }
+    side_effects
 }
 
 /// Validate `else` blocks that are part of a script value.
@@ -310,7 +330,7 @@ fn validate_else(
     data: &Everything,
     sc: &mut ScopeContext,
     check_desc: bool,
-) {
+) -> bool {
     let mut side_effects = false;
     let mut vd = Validator::new(block, data);
     vd.field_validated_key_block("limit", |key, block, data| {
@@ -327,6 +347,7 @@ fn validate_else(
         // only untidy because an empty else is probably not a logic error
         untidy(ErrorKey::Logic).msg(msg).info(info).loc(key).push();
     }
+    side_effects
 }
 
 /// Validate a script value. It can be a block or a value.

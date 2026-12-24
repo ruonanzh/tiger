@@ -1,0 +1,34 @@
+﻿guard_before_else = {
+    if = { limit = { always = no } }
+    else = { value = 1 }
+}
+consecutive_guards = {
+    if = { limit = { always = no } }
+    else_if = { limit = { always = no } }
+    else_if = { limit = { always = yes } save_temporary_scope_as = current }
+}
+standalone = {
+    if = { limit = { always = yes } }
+}
+terminal = {
+    if = { limit = { always = no } value = 2 }
+    else_if = { limit = { always = yes } }
+}
+empty_chain = {
+    if = { limit = { always = yes } }
+    else_if = { limit = { always = no } }
+    else = { }
+}
+separate_chains = {
+    if = { limit = { always = yes } }
+    if = { limit = { always = no } value = 1 }
+    else = { value = 2 }
+}
+missing_condition = {
+    if = { }
+    else = { value = 3 }
+}
+nested_guards = {
+    if = { limit = { always = yes } if = { limit = { always = no } } }
+    else = { value = 3 }
+}
