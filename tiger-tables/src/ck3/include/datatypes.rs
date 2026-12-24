@@ -72,7 +72,6 @@ pub enum Ck3Datatype {
     TradePostIcon,
     TradeRouteDraft,
     TradeRouteItem,
-    TradeRouteMarketNeeds,
     TradeRouteNeed,
     TradeRouteEffectTarget,
     TradeRouteEffects,

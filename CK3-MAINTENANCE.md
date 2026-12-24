@@ -7,14 +7,17 @@ This branch maintains the CK3 rules used by `ck3-mod-repo`. It is based on `ruon
 On Windows, run in a Visual Studio developer shell from the Tiger checkout. The Florin build used Rust 1.96.1 with the `x86_64-pc-windows-msvc` target.
 
 ```powershell
-cargo build --locked --release -p ck3-tiger --bin ck3-tiger
-$env:TIGER_CK3_BIN = (Resolve-Path .\target\release\ck3-tiger.exe).Path
+$env:RUSTFLAGS = "-C target-feature=+crt-static"
+cargo build --locked --release --target x86_64-pc-windows-msvc -p ck3-tiger --bin ck3-tiger
+$env:TIGER_CK3_BIN = (Resolve-Path .\target\x86_64-pc-windows-msvc\release\ck3-tiger.exe).Path
+dumpbin /dependents $env:TIGER_CK3_BIN
 Set-Location D:/ck3-mod-repo
 node scripts/test-tiger-florin.mjs
 node scripts/test-regression.mjs
 node scripts/test-mod-check.mjs
 node scripts/validate-mod.mjs reference/example_mod
 Remove-Item Env:\TIGER_CK3_BIN
+Remove-Item Env:\RUSTFLAGS
 ```
 
 The mod repository supplies the game exports, vanilla mirror and integration tests. When releasing a new bundle, copy the tested binary there and record its source commit, build toolchain and SHA-256 in `tools/tiger/README.md`. A source patch in that directory can accompany the binary when the exact source commit has no published URL.

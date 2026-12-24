@@ -31,7 +31,8 @@ for (const file of readdirSync(dumpDir).filter((name) => name.endsWith(".txt")).
     }
     if (!tables.has(kind)) continue;
 
-    const match = /^(?:(?<owner>\w+)\.)?(?<name>\w+)(?:\((?<args>[^)]*)\))?$/.exec(header);
+    // Some exported identifiers end in a literal comma. Keep it in the lookup key.
+    const match = /^(?:(?<owner>\w+)\.)?(?<name>\w+,?)(?:\((?<args>[^)]*)\))?$/.exec(header);
     if (!match) {
       ignoredHeaders.push(`${file}: ${header}`);
       continue;
