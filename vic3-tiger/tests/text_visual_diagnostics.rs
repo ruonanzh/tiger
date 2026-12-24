@@ -155,6 +155,26 @@ fn vic3_text_and_portrait_diagnostics_distinguish_valid_and_invalid_forms() {
         "game concept  missing_probe not defined in common/game_concepts/"
     ));
 
+    let mut curves = good;
+    curves[3].1 = "\u{feff}age_presets = { probe = { mode = multiply curve = {\n{ 0 0.0.0 }\n{ 0 }\n{ 0 bad 1 }\n{ bad -0.5 }\n{ 0 1.5 }\n} } }";
+    let diagnostics = check(root.path(), curves);
+    let mut errors: Vec<_> = diagnostics
+        .iter()
+        .filter(|(path, _, report)| path == GENES && report.severity == Severity::Error)
+        .map(|(_, line, report)| (*line, report.msg.as_str()))
+        .collect();
+    errors.sort_unstable();
+    assert_eq!(
+        errors,
+        [
+            (2, "expected number"),
+            (3, "expected exactly 2 numbers"),
+            (4, "expected exactly 2 numbers"),
+            (4, "expected number"),
+            (5, "expected number"),
+            (6, "expected number from -1.0 to 1.0"),
+        ]
+    );
     let restored = check(root.path(), good);
     assert!(restored.iter().all(|(path, line, _)| path == TEXT && *line == 7), "{restored:?}");
 }

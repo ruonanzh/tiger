@@ -198,9 +198,28 @@ impl DbKind for TutorialLessonStep {
             vd.field_bool("force_pause_game");
             vd.field_effect_rooted("effect", Tooltipped::No, game_tutorial_scope());
         } else {
-            vd.ban_field("pause_game", || "gamestate tutorial chains");
-            vd.ban_field("force_pause_game", || "gamestate tutorial chains");
-            vd.ban_field("effect", || "gamestate tutorial chains");
+            for field in ["pause_game", "force_pause_game", "effect"] {
+                #[cfg(feature = "vic3")]
+                if Game::is_vic3()
+                    && let Some(chain) = &self.chain
+                    && let Some((definition, settings)) =
+                        data.get_key_block(Item::TutorialLessonChain, chain.as_str())
+                {
+                    let setting =
+                        settings.get_key("save_progress_in_gamestate").unwrap_or(definition);
+                    let severity = crate::report::Severity::Error.at_most(vd.max_severity());
+                    vd.multi_field_validated_key(field, |at, _, _| {
+                        crate::report::report(crate::report::ErrorKey::Validation, severity)
+                            .msg(format!("`{field} = ` is only for gamestate tutorial chains"))
+                            .loc(at)
+                            .loc_msg(chain, "lesson chain selected here")
+                            .loc_msg(setting, format!("chain `{chain}` requires save_progress_in_gamestate = yes for `{field}`"))
+                            .push();
+                    });
+                    continue;
+                }
+                vd.ban_field(field, || "gamestate tutorial chains");
+            }
         }
 
         #[cfg(feature = "ck3")]

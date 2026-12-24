@@ -1341,11 +1341,15 @@ impl Everything {
                         }
                         _ => severity,
                     };
-                    report(ErrorKey::MissingItem, severity)
-                        .conf(itype.confidence())
-                        .msg(msg)
-                        .loc(token)
-                        .push();
+                    let diagnostic =
+                        report(ErrorKey::MissingItem, severity).conf(itype.confidence()).msg(msg);
+                    #[cfg(feature = "vic3")]
+                    let diagnostic = if Game::is_vic3() && severity == Severity::Error {
+                        diagnostic.opt_info(crate::vic3::item::missing_key_hint(self, itype, key))
+                    } else {
+                        diagnostic
+                    };
+                    diagnostic.loc(token).push();
                 }
             }
         }

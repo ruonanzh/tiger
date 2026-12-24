@@ -379,7 +379,17 @@ impl Token {
         if let Ok(v) = s.parse::<f64>() {
             Some(v)
         } else {
-            err(ErrorKey::Validation).msg("expected number").loc(self).push();
+            let diagnostic = err(ErrorKey::Validation).msg("expected number");
+            #[cfg(feature = "vic3")]
+            let diagnostic = if crate::Game::is_vic3() {
+                diagnostic.info(format!(
+                    "Invalid numeric value: {:?}",
+                    self.s.chars().take(80).collect::<String>()
+                ))
+            } else {
+                diagnostic
+            };
+            diagnostic.loc(self).push();
             None
         }
     }

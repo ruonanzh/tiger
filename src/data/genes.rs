@@ -508,10 +508,15 @@ fn validate_curve_range(block: &Block, data: &Everything, allow_aging_sentinel: 
     // Shipped morph genes use (-1, -1) as a point in their aging curves.
     let aging_sentinel = allow_aging_sentinel
         && matches!(values.as_slice(), [x, y] if x.get_number() == Some(-1.0) && y.get_number() == Some(-1.0));
+    // A malformed coordinate still occupies its slot. Check arity independently
+    // so an invalid token neither creates nor masks a length error.
     let mut count = 0;
     for token in values {
-        if let Some(v) = token.expect_number() {
+        let value = token.expect_number();
+        if Game::is_vic3() || value.is_some() {
             count += 1;
+        }
+        if let Some(v) = value {
             #[allow(clippy::collapsible_else_if)]
             if count == 1 {
                 if !(aging_sentinel || (0.0..=1.0).contains(&v)) {

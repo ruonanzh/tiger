@@ -5,6 +5,7 @@ use crate::desc::validate_desc;
 use crate::everything::Everything;
 use crate::game::GameFlags;
 use crate::item::{Item, ItemLoader};
+use crate::report::{ErrorKey, err};
 use crate::scopes::Scopes;
 use crate::token::Token;
 use crate::validator::Validator;
@@ -63,7 +64,19 @@ impl DbKind for ScriptedProgressBar {
             custom_look |= vd.field_item(field, Item::File);
         }
 
-        if custom_look {
+        let styles: Vec<_> = BAR_TYPES.iter().filter_map(|name| block.get_key(name)).collect();
+        if styles.len() > 1 {
+            let msg = if custom_look {
+                format!("cannot combine fields {}", BAR_TYPES.join(", "))
+            } else {
+                format!("expected exactly 1 of {}", BAR_TYPES.join(", "))
+            };
+            let mut diagnostic = err(ErrorKey::Validation).msg(msg).loc(block);
+            for style in styles {
+                diagnostic = diagnostic.loc_msg(style, format!("conflicting style `{style}`"));
+            }
+            diagnostic.push();
+        } else if custom_look {
             vd.exclusive_fields(BAR_TYPES);
         } else {
             vd.req_field_one_of(BAR_TYPES);

@@ -712,6 +712,17 @@ pub fn validate_trigger_rhs(
     side_effects
 }
 
+#[cfg(feature = "vic3")]
+fn building_type_target(key: &Token, cmp: Comparator, bv: &BV) -> bool {
+    key.is("target")
+        && cmp == Comparator::Equals(Single)
+        && bv.get_value().is_some_and(|token| {
+            token
+                .split_once(':')
+                .is_some_and(|(prefix, arg)| prefix.lowercase_is("bt") && !arg.is(""))
+        })
+}
+
 /// Implementation of the [`Trigger::Block`] variant and its friends. It takes a list of known
 /// fields and their own `Trigger` validators, and checks that the given `block` contains only
 /// fields from that list and validates them.
@@ -747,6 +758,29 @@ fn match_trigger_fields(
             vd.req_field(mlt);
             vd.multi_field_any_cmp(mlt);
         } else {
+            #[cfg(feature = "vic3")]
+            if Game::is_vic3()
+                && *field == "type"
+                && _name.lowercase_is("country_has_building_group_levels")
+                && block.get_field("type").is_none()
+            {
+                let mut targets = block.iter_fields().filter(|Field(k, _, _)| k.is("target"));
+                if let Some(Field(key, cmp, bv)) = targets.next()
+                    && targets.next().is_none()
+                    && building_type_target(key, *cmp, bv)
+                {
+                    // Preserve the required-field error and its block anchor. Only
+                    // this single misplaced target belongs to the same repair.
+                    report(ErrorKey::FieldMissing, Severity::Error.at_most(max_sev))
+                        .msg("required field `type` missing")
+                        .info("Use country_has_building_type_levels as the outer trigger for a bt: target.")
+                        .loc(block)
+                        .loc_msg(key, "unknown field `target` for country_has_building_group_levels")
+                        .push();
+                    vd.field_any_cmp("target");
+                    continue;
+                }
+            }
             vd.req_field(field);
             vd.field_any_cmp(field);
         }
@@ -756,13 +790,7 @@ fn match_trigger_fields(
     if Game::is_vic3() && _name.lowercase_is("country_has_building_group_levels") {
         vd.unknown_fields_any_cmp(|key, cmp, bv| {
             let msg = format!("unknown field `{key}`");
-            let building_type_target = key.is("target")
-                && cmp == Comparator::Equals(Single)
-                && bv.get_value().is_some_and(|token| {
-                    token
-                        .split_once(':')
-                        .is_some_and(|(prefix, arg)| prefix.lowercase_is("bt") && !arg.is(""))
-                });
+            let building_type_target = building_type_target(key, cmp, bv);
             report(ErrorKey::UnknownField, Severity::Error.at_most(max_sev))
                 .weak()
                 .msg(msg)

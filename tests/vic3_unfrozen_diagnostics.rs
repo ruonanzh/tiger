@@ -216,8 +216,12 @@ misspelled_total = { every_scope_state = { add = "state_export" } }"#,
     assert!(reports.iter().any(|(path, _, report)| {
         path == TRIGGERS && report.msg == "required field `type` missing"
     }));
+    let paired: Vec<_> = reports.iter().filter(|(p, l, _)| p == TRIGGERS && *l == 5).collect();
+    assert_eq!(paired.len(), 1, "{paired:?}");
+    assert_eq!(paired[0].2.severity, Severity::Error);
+    assert_eq!(paired[0].2.msg, "required field `type` missing");
+    assert!(paired[0].2.info.as_deref().unwrap().contains("country_has_building_type_levels"));
     for (path, line, confidence, suggestion) in [
-        (TRIGGERS, 5, Confidence::Weak, Some("country_has_building_type_levels")),
         (TRIGGERS, 6, Confidence::Weak, None),
         (TRIGGERS, 7, Confidence::Weak, None),
         (GUI, 2, Confidence::Strong, Some("Use start_sound")),
@@ -237,6 +241,28 @@ misspelled_total = { every_scope_state = { add = "state_export" } }"#,
         }
     }
 
+    let mut separate = good;
+    separate[0] = r#"probe = {
+        country_has_building_group_levels = { target = bt:building_example unexpected = yes }
+        country_has_building_group_levels = { type = bad_group target = bt:building_example value >= 1 }
+        country_has_building_group_levels = { target = bt:building_example target = bt:other value >= 1 }
+    }"#;
+    let diagnostics = validate(&root, separate);
+    for (line, msg) in [
+        (2, "required field `value` missing"),
+        (2, "unknown field `unexpected`"),
+        (3, "unknown field `target`"),
+        (4, "required field `type` missing"),
+        (4, "unknown field `target`"),
+    ] {
+        assert!(
+            diagnostics.iter().any(|(p, l, r)| p == TRIGGERS
+                && *l == line
+                && r.msg == msg
+                && r.severity == Severity::Error),
+            "{diagnostics:?}"
+        );
+    }
     let recovered = validate(&root, good);
     assert!(recovered.is_empty(), "{recovered:?}");
     fs::remove_dir_all(root).unwrap();
