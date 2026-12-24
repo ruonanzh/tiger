@@ -576,7 +576,7 @@ impl<'a> ValueParser<'a> {
         v
     }
 
-    fn parse_code_code(&mut self) -> Code {
+    fn parse_code_code(&mut self, first: bool) -> Code {
         let mut text = self.start_text();
 
         if Game::is_hoi4() && self.peek() == Some('?') {
@@ -584,13 +584,25 @@ impl<'a> ValueParser<'a> {
             self.next_char();
         }
 
+        // CK3 accepts embedded hyphens in a saved scope before the first dot.
+        // Check the suffix once so malformed names still stop at the separator.
+        let mut has_name = false;
+        let mut hyphens = None;
         while let Some(c) = self.peek() {
             if is_code_char(c) {
-                text.add_char(c);
-                self.next_char();
-            } else {
+                has_name = true;
+            } else if c != '-'
+                || !has_name
+                || !first
+                || !Game::is_ck3()
+                || !*hyphens.get_or_insert_with(|| {
+                    scope_suffix(self.content_iters[self.content_idx..].iter().cloned().flatten())
+                })
+            {
                 break;
             }
+            text.add_char(c);
+            self.next_char();
         }
         let name = text.take_to_token();
         // CK3 localizations allow horizontal whitespace before an argument list.
@@ -615,7 +627,7 @@ impl<'a> ValueParser<'a> {
     fn parse_code_inner(&mut self) -> CodeChain {
         let mut v = Vec::new();
         loop {
-            v.push(self.parse_code_code());
+            v.push(self.parse_code_code(v.is_empty()));
             // Newlines followed by whitespace are allowed in code sequences,
             // but not random whitespace.
             if matches!(self.peek(), Some('\r' | '\n')) {
@@ -930,4 +942,33 @@ pub fn parse_loca(entry: &FileEntry, content: String, lang: Language) -> LocaRea
     let content = content.leak();
     let parser = LocaParser::new(entry, content, lang);
     LocaReader { parser }
+}
+
+// Called at the first hyphen after a nonempty prefix.
+fn scope_suffix(chars: impl Iterator<Item = char>) -> bool {
+    let mut separator = false;
+    for c in chars {
+        match c {
+            '.' => return !separator,
+            '-' if !separator => separator = true,
+            _ if is_code_char(c) => separator = false,
+            _ => return false,
+        }
+    }
+    false
+}
+
+#[cfg(test)]
+mod tests {
+    use super::scope_suffix;
+
+    #[test]
+    fn hyphens_inside_scope_names() {
+        for suffix in ["-a.GetName", "-east-2.GetTitle", "-Éire_2.GetName"] {
+            assert!(scope_suffix(suffix.chars()), "{suffix}");
+        }
+        for suffix in ["-.GetName", "--a.GetName", "-x-.GetName", "-x]", "-x(", "- x.GetName"] {
+            assert!(!scope_suffix(suffix.chars()), "{suffix}");
+        }
+    }
 }
