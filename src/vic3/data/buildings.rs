@@ -152,6 +152,10 @@ impl DbKind for BuildingType {
         vd.field_trigger("can_build_government", Tooltipped::Yes, &mut state_sc);
         vd.field_trigger("can_build_private", Tooltipped::Yes, &mut state_sc);
         if data.vic3_at_least_1_15_3() {
+            vd.replaced_field(
+                "can_build",
+                "`can_build_government` for government construction and `can_build_private` for private construction",
+            );
             vd.field_item("category_building_type", Item::BuildingType);
             vd.field_trigger("can_downsize", Tooltipped::Yes, &mut state_sc);
         }

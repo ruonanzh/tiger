@@ -75,8 +75,19 @@ fn vic3_153_checks_nested_fields_and_quoted_scope_parameters() {
     visible = "[Not(Country.GetGDPGrowthOverPastYear)]"
 }"#,
     );
+    let gates = "common/buildings/gates.txt";
+    write(
+        gates,
+        "gate = { can_build = { bad_gate_trigger = yes } can_build_government = { bad_public_trigger = yes } can_build_private = { bad_private_trigger = yes } }",
+    );
     let previous = scan(&root, "1.15.2");
     let current = scan(&root, "1.15.3");
+    let obsolete = "`can_build` has been replaced by";
+    assert!(!previous.iter().any(|s| s.starts_with(obsolete)));
+    assert!(current.iter().any(|s| s.starts_with(obsolete)));
+    for trigger in ["bad_gate_trigger", "bad_public_trigger", "bad_private_trigger"] {
+        assert!(current.iter().any(|s| s.contains(trigger)), "{current:?}");
+    }
     for name in [
         "technology_modifier",
         "can_downsize",
@@ -122,7 +133,12 @@ fn vic3_153_checks_nested_fields_and_quoted_scope_parameters() {
         "common/law_groups/probe.txt",
         "probe = { change_allowed_trigger = { probe_comparison = { TARGET = root } } }",
     );
+    write(
+        gates,
+        "gate = { can_build_government = { always = yes } can_build_private = { always = no } }",
+    );
     let repaired = scan(&root, "1.15.3");
+    assert!(!repaired.iter().any(|s| s.contains("can_build")));
     assert!(
         !repaired.iter().any(|s| s.contains("TARGET") || s.contains("bad_country_scope")),
         "{repaired:?}"
