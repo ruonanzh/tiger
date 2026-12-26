@@ -78,6 +78,9 @@ impl DbKind for CompanyType {
         vd.field_trigger_rooted("potential", Tooltipped::No, Scopes::Country);
         vd.field_trigger_rooted("attainable", Tooltipped::Yes, Scopes::Country);
         vd.field_trigger_rooted("possible", Tooltipped::Yes, Scopes::Country);
+        if data.vic3_at_least_1_15_3() {
+            vd.field_trigger_rooted("can_establish_in", Tooltipped::No, Scopes::State);
+        }
 
         vd.multi_warn_field_validated_block("prosperity_modifier", |block, data| {
             let vd = Validator::new(block, data);

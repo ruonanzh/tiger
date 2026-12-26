@@ -175,6 +175,13 @@ impl DbKind for CountryFormation {
         vd.field_bool("use_culture_states");
         vd.field_numeric("required_states_fraction");
         vd.field_list_items("states", Item::StateRegion);
+        if data.vic3_at_least_1_15_3() {
+            vd.field_trigger_builder("inherit_primary_culture", Tooltipped::No, |key| {
+                let mut sc = ScopeContext::new(Scopes::Culture, key);
+                sc.define_name("country", Scopes::Country, key);
+                sc
+            });
+        }
 
         if block.field_value_is("is_major_formation", "yes") {
             vd.field_item("unification_play", Item::DiplomaticPlay);

@@ -1,9 +1,12 @@
 use crate::block::Block;
+use crate::context::ScopeContext;
 use crate::db::{Db, DbKind};
+use crate::desc::validate_desc;
 use crate::everything::Everything;
 use crate::game::GameFlags;
 use crate::item::{Item, ItemLoader};
 use crate::modif::validate_modifs;
+use crate::scopes::Scopes;
 use crate::token::Token;
 use crate::validator::Validator;
 use crate::vic3::modif::ModifKinds;
@@ -36,6 +39,10 @@ impl DbKind for Institution {
         vd.field_item("icon", Item::File);
         vd.req_field("background_texture");
         vd.field_item("background_texture", Item::File);
+        if data.vic3_at_least_1_15_3() {
+            let mut sc = ScopeContext::new(Scopes::Country, key);
+            vd.field_validated_sc("dynamic_name", &mut sc, validate_desc);
+        }
 
         vd.field_validated_block("modifier", |block, data| {
             let vd = Validator::new(block, data);

@@ -27,7 +27,29 @@ fn vic3_153_checks_nested_fields_and_quoted_scope_parameters() {
     );
     write(
         "common/buildings/probe.txt",
-        "probe = { can_downsize = { bad_downsize_trigger = yes } }",
+        "probe = { can_downsize = { bad_downsize_trigger = yes } category_building_type = missing_building }",
+    );
+    write(
+        "common/company_types/probe.txt",
+        "company_probe = { can_establish_in = { is_capital = yes bad_state_trigger = yes } }",
+    );
+    write(
+        "common/country_formation/probe.txt",
+        r#"GBR = { inherit_primary_culture = {
+            culture_can_have_mass_migration_to_country = scope:country
+            bad_culture_trigger = yes
+        } }"#,
+    );
+    write(
+        "localization/english/probe_l_english.yml",
+        "l_english:\n institution_probe: \"Institution\"\n institution_probe_desc: \"Description\"\n",
+    );
+    write(
+        "common/institutions/probe.txt",
+        r#"institution_probe = { dynamic_name = { first_valid = { triggered_desc = {
+            desc = missing_institution_name
+            trigger = { is_player = yes bad_name_trigger = yes }
+        } } } }"#,
     );
     write("common/interest_tier_types/probe.txt", "probe = { neighbor_involvement = 300 }");
     write(
@@ -58,6 +80,10 @@ fn vic3_153_checks_nested_fields_and_quoted_scope_parameters() {
     for name in [
         "technology_modifier",
         "can_downsize",
+        "category_building_type",
+        "can_establish_in",
+        "inherit_primary_culture",
+        "dynamic_name",
         "neighbor_involvement",
         "HasYearOfGDPHistory",
         "ConstructionAmountMenuItem",
@@ -70,11 +96,21 @@ fn vic3_153_checks_nested_fields_and_quoted_scope_parameters() {
         "bad_technology",
         "modifier type definition does not exist",
         "bad_downsize_trigger",
+        "missing_building",
+        "bad_state_trigger",
+        "bad_culture_trigger",
+        "missing_institution_name",
+        "bad_name_trigger",
         "bad_country_scope",
     ] {
         assert!(current.iter().any(|s| s.contains(name)), "{current:?}");
     }
     assert!(!current.iter().any(|s| s.contains("$TARGET$")), "{current:?}");
+    for valid in
+        ["is_capital", "culture_can_have_mass_migration_to_country", "scope:country", "is_player"]
+    {
+        assert!(!current.iter().any(|s| s.contains(valid)), "{current:?}");
+    }
     for message in [
         "IsBulkActionAllActive cannot follow a Market",
         "IsBulkActionNoneActive takes 1",
