@@ -76,5 +76,31 @@ fn journal_entry_diagnostics_follow_the_effective_definition() {
     let merged = scan(&root, "1.15.3");
     assert_eq!(merged.iter().filter(|r| relevant(r)).count(), 1, "{merged:?}");
     assert!(merged.iter().any(|(s, m, _)| *s == Severity::Warning && m.contains("transferable")));
+
+    write(
+        r#"je_filter = {
+    activation_description = { always = yes }
+    disable_evaluation = { NOT = { this = root } }
+    disable_evaluaton = { always = yes }
+}
+je_invalid = {
+    activation_description = { always = yes }
+    disable_evaluation = { unknown_qa_trigger = yes }
+}
+je_global = {
+    context = none
+    activation_description = { always = yes }
+    disable_evaluation = { always = yes }
+}"#,
+    );
+    let previous = scan(&root, "1.15.2");
+    assert!(previous.iter().any(|(_, m, l)| *l == 3 && m.contains("disable_evaluation")));
+    let current = scan(&root, "1.15.3");
+    assert!(!current.iter().any(|(_, _, l)| *l == 3), "{current:?}");
+    for (line, name) in
+        [(4, "disable_evaluaton"), (8, "unknown_qa_trigger"), (13, "disable_evaluation")]
+    {
+        assert!(current.iter().any(|(_, m, l)| *l == line && m.contains(name)), "{current:?}");
+    }
     fs::remove_dir_all(root).unwrap();
 }

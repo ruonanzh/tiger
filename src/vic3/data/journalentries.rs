@@ -103,6 +103,9 @@ impl DbKind for JournalEntry {
         vd.field_bool("highlight");
 
         vd.field_trigger("is_shown_when_inactive", Tooltipped::No, &mut sc);
+        if data.vic3_at_least_1_15_3() && sc_context == Scopes::Country {
+            vd.field_trigger("disable_evaluation", Tooltipped::No, &mut country_sc);
+        }
         vd.field_trigger("should_be_involved", Tooltipped::No, &mut country_sc);
         vd.field_trigger("should_show_when_not_involved", Tooltipped::No, &mut country_sc);
 
